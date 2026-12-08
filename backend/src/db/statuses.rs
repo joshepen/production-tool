@@ -41,3 +41,14 @@ pub async fn update_status(pool: &sqlx::MySqlPool, id: i32, name: &str) -> Resul
         Ok(())
     }
 }
+
+pub async fn get_status_id_by_name(pool: &sqlx::MySqlPool, name: &str) -> Result<i32, sqlx::Error> {
+    let row = query!("SELECT id FROM statuses s WHERE s.name = ?", name)
+        .fetch_optional(pool)
+        .await?;
+
+    match row {
+        Some(r) => Ok(r.id),
+        None => Err(sqlx::Error::RowNotFound),
+    }
+}

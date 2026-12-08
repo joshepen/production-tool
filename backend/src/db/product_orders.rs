@@ -95,10 +95,13 @@ pub async fn create_product_order(
 ) -> Result<u64, sqlx::Error> {
     let mut conn = pool.begin().await?;
 
+    let status_id = crate::db::statuses::get_status_id_by_name(pool, "Not Started").await?;
+
     let result = query!(
-        "INSERT INTO product_orders (address, product_id, status_id) VALUES (?, ?, 1)",
+        "INSERT INTO product_orders (address, product_id, status_id) VALUES (?, ?, ?)",
         po.address,
-        po.product_id
+        po.product_id,
+        status_id
     )
     .execute(&mut *conn)
     .await?;
@@ -116,9 +119,10 @@ pub async fn create_product_order(
 
     for step in &steps {
         query!(
-            "INSERT INTO work_orders (product_order_id, step_order, status_id) VALUES (?, ?, 1)",
+            "INSERT INTO work_orders (product_order_id, step_order, status_id) VALUES (?, ?, ?)",
             product_order_id,
-            step.step_order
+            step.step_order,
+            status_id
         )
         .execute(&mut *conn)
         .await?;

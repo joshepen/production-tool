@@ -132,7 +132,7 @@ function getName(wo: PrettyWorkOrder): string {
         <div :style="{ display: 'flex', alignItems: 'center', gap: '5px' }">
           <span>{{ item.started_at && !isNaN(new Date(item.started_at).getTime()) ? new Date(item.started_at).toLocaleString() : 'Not started' }}</span>
           <v-btn
-            v-if="item.status_id < 4"
+            v-if="item.status_name === 'Not Started'"
             size="x-small"
             color="primary"
             @click="handleStart(item)"
@@ -145,7 +145,7 @@ function getName(wo: PrettyWorkOrder): string {
         <div :style="{ display: 'flex', alignItems: 'center', gap: '5px' }">
           <span>{{ item.completed_at && !isNaN(new Date(item.completed_at).getTime()) ? new Date(item.completed_at).toLocaleString() : 'Incomplete' }}</span>
           <v-btn
-            v-if="item.status_id === 4"
+            v-if="item.status_name === 'In Progress'"
             size="x-small"
             color="success"
             @click="handleComplete(item)"

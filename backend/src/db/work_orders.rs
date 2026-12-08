@@ -142,8 +142,10 @@ pub async fn update_work_order_status(
 }
 
 pub async fn start_work_order(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::Error> {
+    let started_status_id = crate::db::statuses::get_status_id_by_name(pool, "Started").await?;
     query!(
-        "UPDATE work_orders SET status_id = 4, started_at = CURRENT_TIMESTAMP WHERE id = ?",
+        "UPDATE work_orders SET status_id = ?, started_at = CURRENT_TIMESTAMP WHERE id = ?",
+        started_status_id,
         id
     )
     .execute(pool)
@@ -152,6 +154,8 @@ pub async fn start_work_order(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sql
 }
 
 pub async fn complete_work_order(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::Error> {
+    let completed_status_id = crate::db::statuses::get_status_id_by_name(pool, "Completed").await?;
+
     // Ensure predecessor (same product order, previous step_order) is completed
     let current = query!(
         "SELECT product_order_id, step_order FROM work_orders WHERE id = ?",
@@ -169,15 +173,15 @@ pub async fn complete_work_order(pool: &sqlx::MySqlPool, id: i32) -> Result<(), 
         .fetch_one(pool)
         .await?;
 
-        if prev.status_id != 5 {
+        if prev.status_id != completed_status_id {
             return Err(sqlx::Error::Protocol(
                 "cannot complete work order before predecessor is completed".to_string(),
             ));
         }
     }
-
     query!(
-        "UPDATE work_orders SET status_id = 5, completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+        "UPDATE work_orders SET status_id = ?, completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+        completed_status_id,
         id
     )
     .execute(pool)
@@ -186,15 +190,17 @@ pub async fn complete_work_order(pool: &sqlx::MySqlPool, id: i32) -> Result<(), 
     // When every work order for the product order is completed, mark the
     // product order itself as completed.
     let remaining = query!(
-        "SELECT COUNT(*) AS cnt FROM work_orders WHERE product_order_id = ? AND status_id != 5",
-        current.product_order_id
+        "SELECT COUNT(*) AS cnt FROM work_orders WHERE product_order_id = ? AND status_id != ?",
+        current.product_order_id,
+        completed_status_id
     )
     .fetch_one(pool)
     .await?;
 
     if remaining.cnt == 0 {
         query!(
-            "UPDATE product_orders SET status_id = 5 WHERE id = ?",
+            "UPDATE product_orders SET status_id = ? WHERE id = ?",
+            completed_status_id,
             current.product_order_id
         )
         .execute(pool)

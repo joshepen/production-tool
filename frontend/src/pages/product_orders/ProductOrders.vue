@@ -20,7 +20,7 @@ const headers = [
   { title: 'Created At', key: 'created_at', isDatetime: true },
   { title: 'Order ID', key: 'id' },
   { title: 'Product', key: 'product_name' },
-  { title: 'Status', key: 'status_id' },
+  { title: 'Status', key: 'status_name' },
   { title: 'Address', key: 'address' },
   { title: 'Work Orders', key: 'work_orders' },
   { title: '', key: 'edit', width: '80px' },
@@ -54,7 +54,7 @@ function onEdit(po: ProductOrder) {
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
     <h1>Product Orders</h1>
     <ThingTable
-      :custom-columns="['status_id', 'work_orders', 'edit']"
+      :custom-columns="['status_name', 'work_orders', 'edit']"
       :get-name
       :headers
       :query="productOrderQuery"
@@ -63,7 +63,7 @@ function onEdit(po: ProductOrder) {
       <template #create-dialog="{ open, close }"
         ><CreateProductOrderDialog :model-value="open" @update:model-value="close"
       /></template>
-      <template #item.status_id="{ item }">
+      <template #item.status_name="{ item }">
         <v-select
           density="compact"
           item-title="name"
