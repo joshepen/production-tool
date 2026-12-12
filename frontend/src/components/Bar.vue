@@ -52,12 +52,12 @@ onMounted(() => {
 
 // Navigation menu items for the v-list
 const items = [
-  { name: 'Users', path: '/users', icon: 'account-group' },
-  { name: 'Departments', path: '/departments', icon: 'domain' },
-  { name: 'Products', path: '/products', icon: 'package-variant' },
-  { name: 'Product Orders', path: '/product_orders', icon: 'clipboard-list' },
-  { name: 'Work Centers', path: '/work_centers', icon: 'cog' },
-  { name: 'Work Orders', path: '/work_orders', icon: 'format-list-bulleted' },
+  { name: 'Users', path: '/users', icon: 'mdi-account-group' },
+  { name: 'Departments', path: '/departments', icon: 'mdi-domain' },
+  { name: 'Products', path: '/products', icon: 'mdi-package-variant' },
+  { name: 'Product Orders', path: '/product_orders', icon: 'mdi-clipboard-list' },
+  { name: 'Work Centers', path: '/work_centers', icon: 'mdi-cog' },
+  { name: 'Work Orders', path: '/work_orders', icon: 'mdi-format-list-bulleted' },
 ]
 </script>
 
@@ -96,10 +96,11 @@ const items = [
       class="ma-4"
     />
 
-    <v-list density="comfortable" nav>
+    <v-list density="compact" nav>
       <v-list-group color="primary" :model-value="true">
         <template #activator="{ props }">
           <v-list-item
+	    slim
             prepend-icon="mdi-shield-account"
             title="Admin"
             v-bind="props"
@@ -111,6 +112,7 @@ const items = [
           :prepend-icon="item.icon"
           :title="item.name"
           :to="item.path"
+	  slim
         />
       </v-list-group>
     </v-list>
