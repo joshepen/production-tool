@@ -1,23 +1,21 @@
 <script setup lang="ts">
-  import { computed, ref } from 'vue'
-  import { useDisplay } from 'vuetify'
+import { computed, ref, watch } from 'vue'
+import { useDisplay } from 'vuetify'
+import { useUserQuery } from '@/queries/DatabaseQueries'
+import { useBackendApiStore } from '@/stores/backendApi'
 
-  // Treat screens >= 960px as "desktop": the drawer is permanently open there.
-  // On smaller screens the drawer collapses into a temporary overlay toggled by
-  // the floating menu button in the bottom-left corner.
-  const display = useDisplay({ mobileBreakpoint: 'md' })
-  const isDesktop = computed(() => display.mdAndUp.value)
+// Treat screens >= 960px as "desktop": the drawer is permanently open there.
+// On smaller screens the drawer collapses into a temporary overlay toggled by
+// the floating menu button in the bottom-left corner.
+const display = useDisplay({ mobileBreakpoint: 'md' })
+const isDesktop = computed(() => display.mdAndUp.value)
 
-  const drawer = ref(isDesktop.value)
+const drawer = ref(isDesktop.value)
 
-  const items = [
-    { name: 'Users', path: '/users', icon: 'account-group' },
-    { name: 'Departments', path: '/departments', icon: 'domain' },
-    { name: 'Products', path: '/products', icon: 'package-variant' },
-    { name: 'Product Orders', path: '/product_orders', icon: 'clipboard-list' },
-    { name: 'Work Centers', path: '/work_centers', icon: 'cog' },
-    { name: 'Work Orders', path: '/work_orders', icon: 'format-list-bulleted' },
-  ]
+// User selection state
+const selectedUser = ref<number | null>(null)
+const usersQuery = useUserQuery()
+const backendApiStore = useBackendApiStore()
 </script>
 
 <template>
@@ -38,6 +36,22 @@
       />
       <span class="text-subtitle-2 text-medium-emphasis">Production Tool</span>
     </div>
+
+    <!-- User selection dropdown -->
+    <v-select
+      v-if="usersQuery.data"
+      v-model="selectedUser"
+      label="Select user"
+      prepend-icon="mdi-account"
+      variant="outlined"
+      density="compact"
+      :loading="usersQuery.isLoading.value"
+      :items="usersQuery.data.value"
+      item-title="name"
+      item-value="id"
+      hide-details
+      class="ma-4"
+    />
 
     <v-list density="comfortable" nav>
       <v-list-group color="primary" :model-value="true">
