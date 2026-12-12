@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useDepartmentQuery, useUserTypeQuery } from '@/queries/DatabaseQueries'
+import { useDepartmentQuery } from '@/queries/DatabaseQueries'
 import { useBackendApiStore } from '@/stores/backendApi'
 import { useStatusMessageStore } from '@/stores/statusMessage'
 
@@ -10,28 +10,25 @@ const emit = defineEmits(['update:open'])
 
 const backendApiStore = useBackendApiStore()
 const departmentQuery = useDepartmentQuery()
-const userTypeQuery = useUserTypeQuery()
 const messageStore = useStatusMessageStore()
 const queryClient = useQueryClient()
 
 const firstName = ref<string>('')
 const lastName = ref<string>('')
 const departmentId = ref<number>(0)
-const userTypeId = ref<number>(0)
 const hiredAt = ref<Date>(new Date())
 
 async function loadUser() {
   if (!props.id) return
-    const res = await backendApiStore.get(`/user/${props.id}`)
-    firstName.value = res.data.first_name
+  const res = await backendApiStore.get(`/user/${props.id}`)
+  firstName.value = res.data.first_name
   lastName.value = res.data.last_name
   departmentId.value = res.data.department_id
-  userTypeId.value = res.data.user_type_id
   hiredAt.value = new Date(res.data.hired_at)
 }
 
 onMounted(() => {
-    loadUser()
+  loadUser()
 })
 
 function close() {
@@ -43,7 +40,6 @@ function saveUser() {
     first_name: firstName.value,
     last_name: lastName.value,
     department_id: departmentId.value,
-    user_type_id: userTypeId.value,
     hired_at: hiredAt.value,
   }
   backendApiStore.put(`/user/${props.id}`, data).then(() => {
@@ -96,15 +92,6 @@ watch(() => props.id, () => {
           item-value="id"
           :items="departmentQuery.data.value"
           label="Department"
-          :style="{ minWidth: '300px' }"
-        />
-        <v-autocomplete
-          v-model="userTypeId"
-          hide-details="auto"
-          item-title="name"
-          item-value="id"
-          :items="userTypeQuery.data.value"
-          label="User Type"
           :style="{ minWidth: '300px' }"
         />
         <v-date-picker
