@@ -49,6 +49,16 @@ onMounted(() => {
     setCookie(COOKIE_NAME, val ?? '')
   })
 })
+
+// Navigation menu items for the v-list
+const items = [
+  { name: 'Users', path: '/users', icon: 'account-group' },
+  { name: 'Departments', path: '/departments', icon: 'domain' },
+  { name: 'Products', path: '/products', icon: 'package-variant' },
+  { name: 'Product Orders', path: '/product_orders', icon: 'clipboard-list' },
+  { name: 'Work Centers', path: '/work_centers', icon: 'cog' },
+  { name: 'Work Orders', path: '/work_orders', icon: 'format-list-bulleted' },
+]
 </script>
 
 <template>
