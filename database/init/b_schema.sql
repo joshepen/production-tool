@@ -1,17 +1,30 @@
 USE pt;
 
-CREATE TABLE IF NOT EXISTS departments (
-	id INT PRIMARY KEY AUTO_INCREMENT,
-	name VARCHAR(100) NOT NULL
+CREATE TABLE IF NOT EXISTS principals (
+    id INT PRIMARY KEY AUTO_INCREMENT
 );
 
 CREATE TABLE IF NOT EXISTS users (
-	id INT PRIMARY KEY AUTO_INCREMENT,
-	first_name VARCHAR(50) NOT NULL,
-	last_name VARCHAR(50) NOT NULL,
-	hired_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	department_id INT NOT NULL,
-	FOREIGN KEY (department_id) REFERENCES departments(id),
+    id INT PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    hired_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    FOREIGN KEY (id) REFERENCES principals(id)
+);
+
+CREATE TABLE IF NOT EXISTS user_groups (
+    id INT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    FOREIGN KEY (id) REFERENCES principals(id)
+);
+
+CREATE TABLE IF NOT EXISTS group_memberships (
+    group_id INT NOT NULL,
+    member_id INT NOT NULL,
+    PRIMARY KEY (group_id, member_id),
+    FOREIGN KEY (group_id) REFERENCES user_groups(id),
+    FOREIGN KEY (member_id) REFERENCES principals(id),
+    CHECK (group_id <> member_id)
 );
 
 CREATE TABLE IF NOT EXISTS products (

@@ -1,16 +1,29 @@
 USE pt;
 
-INSERT INTO departments (name) VALUES ("Information Technology");
-INSERT INTO departments (name) VALUES ("Engineering");
-INSERT INTO departments (name) VALUES ("Marketing");
+-- INSERT INTO departments (name) VALUES ("Information Technology");
+-- INSERT INTO departments (name) VALUES ("Engineering");
+-- INSERT INTO departments (name) VALUES ("Marketing");
 
-INSERT INTO user_types (name) VALUES ("Office");
-INSERT INTO user_types (name) VALUES ("Shop");
+INSERT INTO principals () VALUES ();
+INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "Admin");
 
-INSERT INTO users (first_name, last_name, hired_at, department_id) VALUES ("John", "Doe", "2026-01-01", 1);
-INSERT INTO users (first_name, last_name, hired_at, department_id) VALUES ("Jane", "Doe", "2026-01-02", 1);
-INSERT INTO users (first_name, last_name, hired_at, department_id) VALUES ("Terry", "Davis", "2026-01-03", 2);
-INSERT INTO users (first_name, last_name, hired_at, department_id) VALUES ("Jack", "Daniels", "2026-01-04", 3);
+INSERT INTO principals () VALUES ();
+INSERT INTO users (id, first_name, last_name, hired_at) VALUES (LAST_INSERT_ID(), "Jane", "Doe", "2026-01-02");
+INSERT INTO principals () VALUES ();
+INSERT INTO users (id, first_name, last_name, hired_at) VALUES (LAST_INSERT_ID(), "Terry", "Davis", "2026-01-03");
+INSERT INTO principals () VALUES ();
+INSERT INTO users (id, first_name, last_name, hired_at) VALUES (LAST_INSERT_ID(), "Jack", "Daniels", "2026-01-04");
+INSERT INTO principals () VALUES ();
+INSERT INTO users (id, first_name, last_name, hired_at) VALUES (LAST_INSERT_ID(), "John", "Doe", "2026-01-01");
+
+INSERT INTO principals () VALUES ();
+INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "Operations");
+INSERT INTO principals () VALUES ();
+INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "HR");
+INSERT INTO principals () VALUES ();
+INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "Sales");
+INSERT INTO principals () VALUES ();
+INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "Accounting");
 
 INSERT INTO products (name) VALUES ("Teenage Mutant Ninja Turtle Action Figure");
 INSERT INTO products (name) VALUES ("Gun");

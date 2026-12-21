@@ -10,3 +10,9 @@ services:
             source: ./database/db
             target: /var/lib/mysql
           - ./database/init:/docker-entrypoint-initdb.d
+  phpmyadmin:
+      image: phpmyadmin
+      ports:
+        - "0.0.0.0:8081:80"
+      environment:
+        PMA_HOST: pt-db
