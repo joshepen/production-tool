@@ -12,6 +12,25 @@ pub struct Status {
     pub name: String,
 }
 
+/// The statuses the backend sets or checks itself.
+pub struct StatusIds {
+    pub not_started: i32,
+    pub waiting: i32,
+    pub in_progress: i32,
+    pub completed: i32,
+}
+
+impl StatusIds {
+    pub async fn load(pool: &sqlx::MySqlPool) -> Result<Self, sqlx::Error> {
+        return Ok(StatusIds {
+            not_started: get_status_id_by_name(pool, "Not Started").await?,
+            waiting: get_status_id_by_name(pool, "Waiting").await?,
+            in_progress: get_status_id_by_name(pool, "In Progress").await?,
+            completed: get_status_id_by_name(pool, "Completed").await?,
+        });
+    }
+}
+
 pub async fn get_status(pool: &sqlx::MySqlPool, id: i32) -> Result<Status, sqlx::Error> {
     let status = query_as!(
         Status,

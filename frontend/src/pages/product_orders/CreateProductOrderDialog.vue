@@ -1,31 +1,34 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { ref, watch } from 'vue'
-import { useProductQuery } from '@/queries/DatabaseQueries'
+import { useFinalProductQuery } from '@/queries/DatabaseQueries'
 import { useBackendApiStore } from '@/stores/backendApi'
 import { useStatusMessageStore } from '@/stores/statusMessage'
 
 const model = defineModel<boolean>()
 const backendApiStore = useBackendApiStore()
-const productQuery = useProductQuery()
+const productQuery = useFinalProductQuery()
 const messageStore = useStatusMessageStore()
 const queryClient = useQueryClient()
 
 const address = ref<string>('')
-const productId = ref<number>(0)
+const partId = ref<number>(0)
 
 function createProductOrder() {
-  const data = { address: address.value, product_id: productId.value }
+  const data = { address: address.value, part_id: partId.value }
   backendApiStore.post('/product_order', data).then(() => {
     model.value = false
     messageStore.displayMessage('Successfully created product order', 'success')
-    queryClient.invalidateQueries({ queryKey: ['product_orders'] })
+    // The order's work orders and the stock allocated to them change too
+    for (const key of ['product_orders', 'work_orders', 'operations', 'inventory_items']) {
+      queryClient.invalidateQueries({ queryKey: [key] })
+    }
   })
 }
 
 function clearFields() {
   address.value = ''
-  productId.value = 0
+  partId.value = 0
 }
 
 watch(model, (val) => {
@@ -57,7 +60,7 @@ watch(model, (val) => {
           :style="{ minWidth: '280px' }"
         />
         <v-autocomplete
-          v-model="productId"
+          v-model="partId"
           hide-details="auto"
           item-title="name"
           item-value="id"

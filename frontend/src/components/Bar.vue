@@ -2,7 +2,15 @@
   import { storeToRefs } from 'pinia'
   import { computed, ref } from 'vue'
   import { useDisplay } from 'vuetify'
-  import { useUserQuery } from '@/queries/DatabaseQueries'
+  import {
+    HR_READ,
+    INVENTORY_READ,
+    OPERATIONS_READ,
+    PARTS_READ,
+    PERMISSIONS_MANAGE,
+    useMeQuery,
+    useUserQuery,
+  } from '@/queries/DatabaseQueries'
   import { useCurrentUserStore } from '@/stores/currentUser'
 
   // Treat screens >= 960px as "desktop": the drawer is permanently open there.
@@ -17,28 +25,67 @@
   const { userId: selectedUser } = storeToRefs(useCurrentUserStore())
   const usersQuery = useUserQuery()
 
-  // Navigation sections, each a collapsible group in the v-list
-  const sections = [
+  interface NavSection {
+    title: string
+    icon: string
+    items: { name: string, path: string, icon: string, permission: string | null }[]
+  }
+
+  // Navigation sections, each a collapsible group in the v-list. `permission` is
+  // the one needed to view the page; null means any selected user can.
+  const sections: NavSection[] = [
     {
       title: 'HR',
       icon: 'mdi-badge-account',
       items: [
-        { name: 'Users', path: '/users', icon: 'mdi-account' },
-        { name: 'Groups', path: '/groups', icon: 'mdi-account-group' },
+        { name: 'Users', path: '/users', icon: 'mdi-account', permission: HR_READ },
+        { name: 'Groups', path: '/groups', icon: 'mdi-account-group', permission: HR_READ },
+      ],
+    },
+    {
+      title: 'Shop',
+      icon: 'mdi-hammer-wrench',
+      items: [
+        { name: 'My Operations', path: '/my_operations', icon: 'mdi-clipboard-account', permission: null },
+        { name: 'Parts', path: '/parts', icon: 'mdi-cog-outline', permission: PARTS_READ },
+        { name: 'Inventory', path: '/inventory', icon: 'mdi-warehouse', permission: INVENTORY_READ },
+      ],
+    },
+    {
+      title: 'Operations',
+      icon: 'mdi-factory',
+      items: [
+        { name: 'Work Orders', path: '/work_orders', icon: 'mdi-format-list-bulleted', permission: OPERATIONS_READ },
+        { name: 'WO Operations', path: '/operations', icon: 'mdi-playlist-check', permission: OPERATIONS_READ },
+        { name: 'Work Centers', path: '/work_centers', icon: 'mdi-cog', permission: OPERATIONS_READ },
+        { name: 'Product Orders', path: '/product_orders', icon: 'mdi-clipboard-list', permission: OPERATIONS_READ },
       ],
     },
     {
       title: 'Admin',
       icon: 'mdi-shield-account',
       items: [
-        { name: 'Permissions', path: '/permissions', icon: 'mdi-shield-key' },
-        { name: 'Products', path: '/products', icon: 'mdi-package-variant' },
-        { name: 'Product Orders', path: '/product_orders', icon: 'mdi-clipboard-list' },
-        { name: 'Work Centers', path: '/work_centers', icon: 'mdi-cog' },
-        { name: 'Work Orders', path: '/work_orders', icon: 'mdi-format-list-bulleted' },
+        { name: 'Permissions', path: '/permissions', icon: 'mdi-shield-key', permission: PERMISSIONS_MANAGE },
       ],
     },
   ]
+
+  // Every section starts open
+  const openSections = ref(sections.map(section => section.title))
+
+  // Only the pages the selected user can view, without sections left empty
+  const meQuery = useMeQuery()
+  const visibleSections = computed(() => {
+    const permissions = meQuery.data.value?.permissions ?? []
+    return sections
+      .map(section => ({
+        ...section,
+        items: section.items.filter(item =>
+          item.permission === null ? selectedUser.value !== null : permissions.includes(item.permission),
+        ),
+      }))
+      .filter(section => section.items.length > 0)
+  })
 </script>
 
 <template>
@@ -78,12 +125,13 @@
       variant="outlined"
     />
 
-    <v-list density="compact" nav>
+    <!-- The default open strategy closes the other sections on navigation -->
+    <v-list v-model:opened="openSections" density="compact" nav open-strategy="multiple">
       <v-list-group
-        v-for="section in sections"
+        v-for="section in visibleSections"
         :key="section.title"
         color="primary"
-        :model-value="true"
+        :value="section.title"
       >
         <template #activator="{ props }">
           <v-list-item

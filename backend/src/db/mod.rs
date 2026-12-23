@@ -1,8 +1,10 @@
+pub mod blueprints;
 pub mod groups;
+pub mod inventory;
+pub mod operations;
+pub mod parts;
 pub mod permissions;
 pub mod product_orders;
-pub mod product_work_centers;
-pub mod products;
 pub mod statuses;
 pub mod users;
 pub mod work_centers;

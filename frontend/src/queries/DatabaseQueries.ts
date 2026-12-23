@@ -2,16 +2,22 @@ import type {
   EffectiveMember,
   Group,
   GroupEdge,
+  InventoryItem,
   Me,
   Member,
+  MyOperation,
+  Part,
   Permission,
+  PrettyOperation,
+  PrettyPart,
   PrettyWorkOrder,
   ProductOrder,
-  ProductWorkCenter,
+  StoredBlueprint,
   User,
   Username,
   WorkCenter,
 } from '@/types/DatabaseTypes'
+import type { Ref } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
@@ -66,6 +72,20 @@ export function useHrGroupsQuery () {
       return response.data as Group[]
     },
     enabled: useHasPermission(HR_READ),
+  })
+}
+
+/** Every part with its stock. Needs inventory.read. */
+export function useInventoryQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery({
+    queryKey: ['inventory_items', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/inventory_items')
+      return response.data as InventoryItem[]
+    },
+    enabled: useHasPermission(INVENTORY_READ),
   })
 }
 
@@ -156,6 +176,12 @@ export function usePrincipalEffectiveGroupsQuery (principalId: number) {
 export const PERMISSIONS_MANAGE = 'permissions.manage'
 export const HR_READ = 'hr.read'
 export const HR_WRITE = 'hr.write'
+export const INVENTORY_READ = 'inventory.read'
+export const INVENTORY_WRITE = 'inventory.write'
+export const PARTS_READ = 'parts.read'
+export const PARTS_WRITE = 'parts.write'
+export const OPERATIONS_READ = 'operations.read'
+export const OPERATIONS_WRITE = 'operations.write'
 
 /** Whether the selected user holds `name` (false until `/me` loads). The backend still checks. */
 export function useHasPermission (name: string) {
@@ -177,43 +203,39 @@ export function useMeQuery () {
   })
 }
 
+/** Every permission with its direct grants. Needs permissions.manage. */
 export function usePermissionsQuery () {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
   return useQuery({
-    queryKey: ['permissions'],
+    queryKey: ['permissions', userId],
     queryFn: async () => {
       const response = await backendApiStore.get('/permissions')
       return response.data as Permission[]
     },
+    enabled: useHasPermission(PERMISSIONS_MANAGE),
   })
 }
 
-export function useProductQuery () {
+/** The parts that can be ordered. Shares its cache with usePartQuery. */
+export function useFinalProductQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
-    queryKey: ['products'],
+    queryKey: ['parts'],
     queryFn: async () => {
-      const response = await backendApiStore.get('/products')
-      return response.data
+      const response = await backendApiStore.get('/parts')
+      return response.data as Part[]
     },
+    select: parts => parts.filter(part => part.is_final_product),
   })
 }
 
-export function usePrettyProductQuery () {
-  const backendApiStore = useBackendApiStore()
-  return useQuery({
-    queryKey: ['pretty_products'],
-    queryFn: async () => {
-      const response = await backendApiStore.get('/pretty_products')
-      return response.data
-    },
-  })
-}
-
+/** Product orders. Needs operations.read. */
 export function useProductOrderQuery () {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
   return useQuery({
-    queryKey: ['product_orders'],
+    queryKey: ['product_orders', userId],
     queryFn: async () => {
       const response = await backendApiStore.get('/pretty_product_orders')
       return response.data
@@ -226,9 +248,11 @@ export function useProductOrderQuery () {
             created_at: new Date(item.created_at),
           }) as ProductOrder,
       ),
+    enabled: useHasPermission(OPERATIONS_READ),
   })
 }
 
+/** Open to everyone, for pickers. */
 export function useStatusQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
@@ -240,6 +264,7 @@ export function useStatusQuery () {
   })
 }
 
+/** Ids and names only; open to everyone, for pickers and the blueprint editor. */
 export function useWorkCenterQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
@@ -251,42 +276,110 @@ export function useWorkCenterQuery () {
   })
 }
 
-export function useWorkOrderQuery (productOrderId: number) {
+/** Work centers with their descriptions. Needs operations.read. */
+export function usePrettyWorkCenterQuery () {
   const backendApiStore = useBackendApiStore()
-  return useQuery({
-    queryKey: ['work_orders', productOrderId],
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery<WorkCenter[]>({
+    queryKey: ['pretty_work_centers', userId],
     queryFn: async () => {
-      const response = await backendApiStore.get(`/pretty_work_orders?product_order_id=${productOrderId}`)
+      const response = await backendApiStore.get('/pretty_work_centers')
       return response.data
     },
-    select: (data: any[]) =>
-      data.map(
-        item =>
-          ({
-            ...item,
-            started_at: item.started_at ? new Date(item.started_at) : undefined,
-            completed_at: item.completed_at ? new Date(item.completed_at) : undefined,
-          }) as PrettyWorkOrder,
-      ),
-    enabled: productOrderId > 0,
+    enabled: useHasPermission(OPERATIONS_READ),
   })
 }
 
-export function useProductWorkCenterQuery (productId: number) {
+/** Turns the timestamps the backend sends as strings into dates. */
+function withDates<T> (item: any): T {
+  return {
+    ...item,
+    started_at: item.started_at ? new Date(item.started_at) : undefined,
+    completed_at: item.completed_at ? new Date(item.completed_at) : undefined,
+  } as T
+}
+
+/** The work orders of a product order, or every work order when the id is 0. Needs operations.read. */
+export function useWorkOrdersQuery (productOrderId: Ref<number>) {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
   return useQuery({
-    queryKey: ['product_work_centers', productId],
+    queryKey: ['work_orders', productOrderId, userId],
     queryFn: async () => {
-      const response = await backendApiStore.get(`/product_work_centers/${productId}`)
+      const response = await backendApiStore.get(`/pretty_work_orders?product_order_id=${productOrderId.value}`)
       return response.data
     },
-    select: (data: any[]) =>
-      data.map(
-        item =>
-          ({
-            ...item,
-          }) as ProductWorkCenter,
-      ),
-    enabled: productId > 0,
+    select: (data: any[]) => data.map(item => withDates<PrettyWorkOrder>(item)),
+    enabled: useHasPermission(OPERATIONS_READ),
+  })
+}
+
+/** The operations of every work order. Needs operations.read. */
+export function useAllOperationsQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery({
+    queryKey: ['operations', 'all', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/pretty_operations?work_order_id=0')
+      return response.data
+    },
+    select: (data: any[]) => data.map(item => withDates<PrettyOperation>(item)),
+    enabled: useHasPermission(OPERATIONS_READ),
+  })
+}
+
+/** The operations assigned to the selected user. Needs no permission. */
+export function useMyOperationsQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery({
+    queryKey: ['operations', 'mine', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/my_operations')
+      return response.data
+    },
+    select: (data: any[]) => data.map(item => withDates<MyOperation>(item)),
+    enabled: computed(() => userId.value !== null),
+  })
+}
+
+/** Names and final-product flags only; open to everyone, for pickers. */
+export function usePartQuery () {
+  const backendApiStore = useBackendApiStore()
+  return useQuery<Part[]>({
+    queryKey: ['parts'],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/parts')
+      return response.data
+    },
+  })
+}
+
+/** Parts with their needed parts and operations. Needs parts.read. */
+export function usePrettyPartQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery<PrettyPart[]>({
+    queryKey: ['pretty_parts', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/pretty_parts')
+      return response.data
+    },
+    enabled: useHasPermission(PARTS_READ),
+  })
+}
+
+/** All blueprints. Needs parts.read. */
+export function useBlueprintQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery<StoredBlueprint[]>({
+    queryKey: ['blueprints', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/blueprints')
+      return response.data
+    },
+    enabled: useHasPermission(PARTS_READ),
   })
 }

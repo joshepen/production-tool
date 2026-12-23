@@ -17,26 +17,68 @@ pub enum Perm {
     HrRead,
     /// Create, edit and delete users. Implies `HrRead`.
     HrWrite,
+    /// See inventory items and their quantities.
+    InventoryRead,
+    /// Create, edit and delete inventory items. Implies `InventoryRead`.
+    InventoryWrite,
+    /// See the parts list and blueprints. Part names alone are open to everyone, for pickers.
+    PartsRead,
+    /// Create, edit and delete parts and their blueprints. Implies `PartsRead`.
+    PartsWrite,
+    /// See work orders (with their operations), work centers and product orders. Work center
+    /// and status names alone are open to everyone.
+    OperationsRead,
+    /// Create, edit and delete work orders, work centers and product orders, and start,
+    /// complete and assign operations. Implies `OperationsRead`.
+    OperationsWrite,
 }
 
 impl Perm {
-    pub const ALL: &'static [Perm] = &[Perm::PermissionsManage, Perm::HrRead, Perm::HrWrite];
+    pub const ALL: &'static [Perm] = &[
+        Perm::PermissionsManage,
+        Perm::HrRead,
+        Perm::HrWrite,
+        Perm::InventoryRead,
+        Perm::InventoryWrite,
+        Perm::PartsRead,
+        Perm::PartsWrite,
+        Perm::OperationsRead,
+        Perm::OperationsWrite,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Perm::PermissionsManage => "permissions.manage",
             Perm::HrRead => "hr.read",
             Perm::HrWrite => "hr.write",
+            Perm::InventoryRead => "inventory.read",
+            Perm::InventoryWrite => "inventory.write",
+            Perm::PartsRead => "parts.read",
+            Perm::PartsWrite => "parts.write",
+            Perm::OperationsRead => "operations.read",
+            Perm::OperationsWrite => "operations.write",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
             Perm::PermissionsManage => {
-                "Grant and revoke permissions, and change membership of groups that hold permissions"
+                "View, grant and revoke permissions, and change membership of groups that hold permissions"
             }
             Perm::HrRead => "View users and their HR details",
             Perm::HrWrite => "Create, edit and delete users (includes hr.read)",
+            Perm::InventoryRead => "View inventory items",
+            Perm::InventoryWrite => {
+                "Create, edit and delete inventory items (includes inventory.read)"
+            }
+            Perm::PartsRead => "View parts and their blueprints",
+            Perm::PartsWrite => {
+                "Create, edit and delete parts and their blueprints (includes parts.read)"
+            }
+            Perm::OperationsRead => "View work orders, work centers and product orders",
+            Perm::OperationsWrite => {
+                "Create, edit and delete work orders, work centers and product orders, and work on operations (includes operations.read)"
+            }
         }
     }
 
@@ -44,7 +86,14 @@ impl Perm {
     pub fn implies(self) -> &'static [Perm] {
         match self {
             Perm::HrWrite => &[Perm::HrRead],
-            Perm::PermissionsManage | Perm::HrRead => &[],
+            Perm::InventoryWrite => &[Perm::InventoryRead],
+            Perm::PartsWrite => &[Perm::PartsRead],
+            Perm::OperationsWrite => &[Perm::OperationsRead],
+            Perm::PermissionsManage
+            | Perm::HrRead
+            | Perm::InventoryRead
+            | Perm::PartsRead
+            | Perm::OperationsRead => &[],
         }
     }
 
@@ -92,10 +141,13 @@ pub async fn sync_permissions(pool: &sqlx::MySqlPool) -> Result<(), sqlx::Error>
         if Perm::ALL.iter().any(|p| p.name() == row.name) {
             continue;
         }
-        let removed = query!("DELETE FROM permission_grants WHERE permission_id = ?", row.id)
-            .execute(&mut *tx)
-            .await?
-            .rows_affected();
+        let removed = query!(
+            "DELETE FROM permission_grants WHERE permission_id = ?",
+            row.id
+        )
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
         query!("DELETE FROM permissions WHERE id = ?", row.id)
             .execute(&mut *tx)
             .await?;
@@ -203,19 +255,18 @@ pub async fn group_has_grants(pool: &sqlx::MySqlPool, group_id: i32) -> Result<b
 
 /// Every permission with the users and groups it is granted to directly.
 pub async fn get_permissions(pool: &sqlx::MySqlPool) -> Result<Vec<Permission>, sqlx::Error> {
-    let mut permissions: Vec<Permission> = query!(
-        "SELECT id, name, description FROM permissions ORDER BY name"
-    )
-    .fetch_all(pool)
-    .await?
-    .into_iter()
-    .map(|r| Permission {
-        id: r.id,
-        name: r.name,
-        description: r.description,
-        grants: Vec::new(),
-    })
-    .collect();
+    let mut permissions: Vec<Permission> =
+        query!("SELECT id, name, description FROM permissions ORDER BY name")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|r| Permission {
+                id: r.id,
+                name: r.name,
+                description: r.description,
+                grants: Vec::new(),
+            })
+            .collect();
 
     let grants = query!(
         r#"SELECT pg.permission_id, pg.principal_id,

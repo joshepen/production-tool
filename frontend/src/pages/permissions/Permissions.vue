@@ -1,30 +1,32 @@
 <script setup lang="ts">
   // Lists every permission with the users and groups it is granted to directly.
   // Grants are inherited through nested groups (see the Effective view on the
-  // groups page). Only users holding permissions.manage can grant or revoke.
+  // groups page). Viewing, granting and revoking all need permissions.manage.
   import type { Member, Permission, PermissionGrant } from '@/types/DatabaseTypes'
   import { useQueryClient } from '@tanstack/vue-query'
+  import { storeToRefs } from 'pinia'
   import { computed, ref } from 'vue'
   import {
+    PERMISSIONS_MANAGE,
     useGroupQuery,
-    useMeQuery,
+    useHasPermission,
     usePermissionsQuery,
     useUserQuery,
   } from '@/queries/DatabaseQueries'
   import { useBackendApiStore } from '@/stores/backendApi'
+  import { useCurrentUserStore } from '@/stores/currentUser'
   import { sortMembers } from '@/utils/groupMembership'
 
-  const MANAGE = 'permissions.manage'
   const ADMIN_GROUP_ID = 1
 
   const backendApiStore = useBackendApiStore()
   const queryClient = useQueryClient()
   const permissionsQuery = usePermissionsQuery()
-  const meQuery = useMeQuery()
+  const { userId } = storeToRefs(useCurrentUserStore())
   const usersQuery = useUserQuery()
   const groupQuery = useGroupQuery()
 
-  const canManage = computed(() => meQuery.data.value?.permissions.includes(MANAGE) ?? false)
+  const canManage = useHasPermission(PERMISSIONS_MANAGE)
 
   const principals = computed<Member[]>(() =>
     sortMembers([
@@ -44,12 +46,13 @@
 
   // The backend refuses this revoke too; hiding the close button just makes it clear.
   function isLocked (permission: Permission, grant: PermissionGrant) {
-    return permission.name === MANAGE && grant.principal_id === ADMIN_GROUP_ID
+    return permission.name === PERMISSIONS_MANAGE && grant.principal_id === ADMIN_GROUP_ID
   }
 
-  function refresh () {
+  // 'me' first: after revoking your own access the list must not be fetched again.
+  async function refresh () {
+    await queryClient.invalidateQueries({ queryKey: ['me'] })
     queryClient.invalidateQueries({ queryKey: ['permissions'] })
-    queryClient.invalidateQueries({ queryKey: ['me'] })
   }
 
   async function grant (permission: Permission) {
@@ -96,13 +99,13 @@
         type="info"
         variant="tonal"
       >
-        {{ meQuery.data.value ? 'You' : 'Select a user who' }} needs the {{ MANAGE }} permission to grant or revoke permissions.
+        {{ userId === null ? 'Select a user who has' : 'You need' }} the {{ PERMISSIONS_MANAGE }} permission to view and change permissions.
       </v-alert>
 
       <v-progress-linear v-if="permissionsQuery.isLoading.value" indeterminate />
 
       <div
-        v-for="permission in permissionsQuery.data.value ?? []"
+        v-for="permission in canManage ? permissionsQuery.data.value ?? [] : []"
         :key="permission.id"
         class="border-b py-4"
       >
@@ -113,7 +116,7 @@
           <v-chip
             v-for="g in permission.grants"
             :key="g.principal_id"
-            :closable="canManage && !isLocked(permission, g)"
+            :closable="!isLocked(permission, g)"
             :disabled="busy"
             :prepend-icon="g.kind === 'group' ? 'mdi-account-group' : 'mdi-account'"
             size="small"
@@ -128,7 +131,7 @@
           </span>
         </div>
 
-        <div v-if="canManage" class="d-flex align-center ga-2 mt-3" :style="{ maxWidth: '420px' }">
+        <div class="d-flex align-center ga-2 mt-3" :style="{ maxWidth: '420px' }">
           <v-autocomplete
             v-model="toGrant[permission.id]"
             density="compact"

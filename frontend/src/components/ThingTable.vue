@@ -45,6 +45,8 @@
         size="small"
         @click="dialogOpen = true"
       />
+
+      <slot name="filter-end" />
     </div>
 
     <slot :close="() => (dialogOpen = false)" name="create-dialog" :open="dialogOpen" />

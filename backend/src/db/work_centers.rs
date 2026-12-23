@@ -14,7 +14,22 @@ pub struct WorkCenter {
     pub description: Option<String>,
 }
 
-pub async fn get_work_centers(pool: &sqlx::MySqlPool) -> Result<Vec<WorkCenter>, sqlx::Error> {
+/// Id and name only, for pickers.
+#[derive(serde::Serialize)]
+pub struct WorkCenterName {
+    pub id: i32,
+    pub name: String,
+}
+
+pub async fn get_work_centers(pool: &sqlx::MySqlPool) -> Result<Vec<WorkCenterName>, sqlx::Error> {
+    return query_as!(WorkCenterName, "SELECT id, name FROM work_centers")
+        .fetch_all(pool)
+        .await;
+}
+
+pub async fn get_pretty_work_centers(
+    pool: &sqlx::MySqlPool,
+) -> Result<Vec<WorkCenter>, sqlx::Error> {
     let work_centers = query_as!(WorkCenter, "SELECT id, name, description FROM work_centers")
         .fetch_all(pool)
         .await?;

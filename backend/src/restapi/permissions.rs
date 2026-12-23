@@ -17,7 +17,10 @@ async fn get_me(user: CurrentUser) -> impl Responder {
 }
 
 #[get("/permissions")]
-async fn get_permissions(pool: web::Data<sqlx::MySqlPool>) -> impl Responder {
+async fn get_permissions(pool: web::Data<sqlx::MySqlPool>, user: CurrentUser) -> impl Responder {
+    if let Err(r) = user.require(Perm::PermissionsManage) {
+        return r;
+    }
     match permissions::get_permissions(&pool).await {
         Ok(p) => HttpResponse::Ok().json(p),
         Err(e) => sqlx_error_to_http(e),

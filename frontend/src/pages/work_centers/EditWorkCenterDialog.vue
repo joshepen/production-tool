@@ -39,6 +39,7 @@ function saveWorkCenter() {
   backendApiStore.put(`/work_center/${props.id}`, { name: name.value, description: description.value }).then(() => {
     messageStore.displayMessage('Successfully updated work center', 'success')
     queryClient.invalidateQueries({ queryKey: ['work_centers'] })
+    queryClient.invalidateQueries({ queryKey: ['pretty_work_centers'] })
     close()
   })
 }

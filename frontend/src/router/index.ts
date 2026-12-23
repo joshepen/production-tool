@@ -8,9 +8,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Groups from '@/pages/groups/Groups.vue'
 import Index from '@/pages/index.vue'
+import Inventory from '@/pages/inventory/Inventory.vue'
+import MyOperations from '@/pages/my_operations/MyOperations.vue'
+import Operations from '@/pages/operations/Operations.vue'
+import Parts from '@/pages/parts/Parts.vue'
 import Permissions from '@/pages/permissions/Permissions.vue'
 import ProductOrders from '@/pages/product_orders/ProductOrders.vue'
-import Products from '@/pages/products/Products.vue'
 import Users from '@/pages/users/Users.vue'
 import WorkCenters from '@/pages/work_centers/WorkCenters.vue'
 import AllWorkOrders from '@/pages/work_orders/AllWorkOrders.vue'
@@ -40,8 +43,12 @@ const router = createRouter({
       component: Permissions,
     },
     {
-      path: '/products',
-      component: Products,
+      path: '/inventory',
+      component: Inventory,
+    },
+    {
+      path: '/parts',
+      component: Parts,
     },
     {
       path: '/product_orders',
@@ -58,6 +65,14 @@ const router = createRouter({
     {
       path: '/work_orders/:productOrderId',
       component: WorkOrders,
+    },
+    {
+      path: '/my_operations',
+      component: MyOperations,
+    },
+    {
+      path: '/operations',
+      component: Operations,
     },
   ],
 })

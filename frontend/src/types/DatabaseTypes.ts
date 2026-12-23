@@ -62,21 +62,11 @@ export interface Me {
   permissions: string[]
 }
 
-export interface Product {
-  id: number
-  name: string
-}
-
-export interface PrettyProduct {
-  id: number
-  name: string
-  work_centers: string
-}
-
 export interface ProductOrder {
   id: number
   address: string
-  product_id: number
+  /** The ordered part, which is a final product. */
+  part_id: number
   status_id: number
   created_at: Date
 }
@@ -87,34 +77,102 @@ export interface WorkCenter {
   description?: string
 }
 
-export interface ProductWorkCenter {
-  product_id: number
-  step_order: number
-  work_center_id: number
-  work_center_name: string
+export interface Part {
+  id: number
+  name: string
+  /** Only final products can be ordered. */
+  is_final_product: boolean
 }
 
-export interface WorkOrder {
-  id: number
-  product_order_id: number
-  work_center_id: number
+/** A part in the parts list, with its blueprint as text. */
+export interface PrettyPart extends Part {
+  description?: string | null
+  work_centers: string
+  needed_parts: string
+}
+
+export interface BlueprintPart {
+  /** The step it is used at, counted from 1. */
   step_order: number
-  status_id: number
-  started_at?: Date
-  completed_at?: Date
+  part_id: number
+  quantity: number
+}
+
+/** How one part is made: its operations in order, and the parts each of them uses. */
+export interface Blueprint {
+  parts: BlueprintPart[]
+  work_center_ids: number[]
+}
+
+/** A saved blueprint. A part without one is bought in. */
+export interface StoredBlueprint extends Blueprint {
+  part_id: number
 }
 
 export interface PrettyWorkOrder {
   id: number
   product_order_id: number
   product_order_address: string
+  product_name: string
+  /** The part this work order makes. */
+  part_id: number
+  item_name: string
+  quantity: number
+  /** The parts its next operation is short of, or '' when nothing is missing. */
+  waiting_on: string
+  status_id: number
+  status_name: string
+  operation_count: number
+  completed_operations: number
+  started_at?: Date
+  completed_at?: Date
+}
+
+export interface PrettyOperation {
+  id: number
+  work_order_id: number
+  /** The part the work order makes. */
+  item_name: string
+  step_order: number
   work_center_id: number
   work_center_name: string
-  step_order: number
   status_id: number
   status_name: string
   assignee_id?: number
   assignee_name?: string
   started_at?: Date
   completed_at?: Date
+  /** The parts it is short of, or '' when nothing is missing. */
+  waiting_on: string
+  /** How many earlier operations of the work order are unfinished. */
+  unfinished_earlier: number
+}
+
+/** An operation assigned to the selected user. */
+export interface MyOperation {
+  id: number
+  work_order_id: number
+  /** The part the work order makes. */
+  item_name: string
+  step_order: number
+  work_center_name: string
+  status_name: string
+  started_at?: Date
+  completed_at?: Date
+  /** The parts it is short of, or '' when nothing is missing. */
+  waiting_on: string
+  /** How many earlier operations of the work order are unfinished. */
+  unfinished_earlier: number
+}
+
+/** The stock of one part. */
+export interface InventoryItem {
+  /** The part's id. */
+  id: number
+  part_name: string
+  description?: string | null
+  /** On hand, including what is allocated. */
+  quantity: number
+  /** Set aside for operations that aren't completed yet. */
+  allocated: number
 }

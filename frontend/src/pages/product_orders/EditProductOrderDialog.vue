@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useProductQuery } from '@/queries/DatabaseQueries'
+import { usePartQuery } from '@/queries/DatabaseQueries'
 import { useBackendApiStore } from '@/stores/backendApi'
 import { useStatusMessageStore } from '@/stores/statusMessage'
 
@@ -9,18 +9,25 @@ const props = defineProps<{ open: boolean; id: number }>()
 const emit = defineEmits(['update:open'])
 
 const backendApiStore = useBackendApiStore()
-const productQuery = useProductQuery()
+const partQuery = usePartQuery()
 const messageStore = useStatusMessageStore()
 const queryClient = useQueryClient()
 
 const address = ref<string>('')
-const productId = ref<number>(0)
+const partId = ref<number>(0)
+const orderedPartId = ref<number>(0)
+
+// The ordered part stays in the list even if it is no longer a final product.
+const products = computed(() =>
+  partQuery.data.value?.filter((part) => part.is_final_product || part.id === orderedPartId.value),
+)
 
 async function loadProductOrder() {
   if (!props.id) return
   const res = await backendApiStore.get(`/product_order/${props.id}`)
   address.value = res.data.address
-  productId.value = res.data.product_id
+  partId.value = res.data.part_id
+  orderedPartId.value = res.data.part_id
 }
 
 onMounted(() => {
@@ -32,9 +39,12 @@ function close() {
 }
 
 function saveProductOrder() {
-  backendApiStore.put(`/product_order/${props.id}`, { address: address.value, product_id: productId.value }).then(() => {
+  backendApiStore.put(`/product_order/${props.id}`, { address: address.value, part_id: partId.value }).then(() => {
     messageStore.displayMessage('Successfully updated product order', 'success')
-    queryClient.invalidateQueries({ queryKey: ['product_orders'] })
+    // The order's work orders and the stock allocated to them change too
+    for (const key of ['product_orders', 'work_orders', 'operations', 'inventory_items']) {
+      queryClient.invalidateQueries({ queryKey: [key] })
+    }
     close()
   })
 }
@@ -68,11 +78,11 @@ watch(() => props.id, () => {
           :style="{ minWidth: '280px' }"
         />
         <v-autocomplete
-          v-model="productId"
+          v-model="partId"
           hide-details="auto"
           item-title="name"
           item-value="id"
-          :items="productQuery.data.value"
+          :items="products"
           label="Product"
           :style="{ minWidth: '320px' }"
         />

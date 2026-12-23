@@ -1,4 +1,10 @@
-use crate::{db::statuses, restapi::errors::sqlx_error_to_http};
+use crate::{
+    db::{permissions::Perm, statuses},
+    restapi::{
+        auth::{self, CurrentUser},
+        errors::sqlx_error_to_http,
+    },
+};
 use actix_web::{HttpResponse, Responder, get, put, web};
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
@@ -26,9 +32,13 @@ async fn get_status(pool: web::Data<sqlx::MySqlPool>, id: web::Path<i32>) -> imp
 #[put("/status/{id}")]
 async fn put_status(
     pool: web::Data<sqlx::MySqlPool>,
+    user: Option<CurrentUser>,
     id: web::Path<i32>,
     body: web::Json<statuses::NewStatus>,
 ) -> impl Responder {
+    if let Err(resp) = auth::require(&user, Perm::OperationsWrite) {
+        return resp;
+    }
     match statuses::update_status(&pool, *id, &body.name).await {
         Ok(_) => HttpResponse::Ok().finish(),
         Err(e) => sqlx_error_to_http(e),

@@ -5,6 +5,11 @@ services:
       - "3306:3306"
     image: mysql
     env_file: ./database/.env
+    healthcheck:
+      # Over TCP, because the temporary server that loads database/init only listens on a socket
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 60
     volumes:
           - type: bind
             source: ./database/db

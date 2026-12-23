@@ -17,6 +17,7 @@ function createWorkCenter() {
     model.value = false
     messageStore.displayMessage('Successfully created work center', 'success')
     queryClient.invalidateQueries({ queryKey: ['work_centers'] })
+    queryClient.invalidateQueries({ queryKey: ['pretty_work_centers'] })
   })
 }
 
