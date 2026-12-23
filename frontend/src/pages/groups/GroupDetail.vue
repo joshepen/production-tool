@@ -8,9 +8,11 @@
   import { useRouter } from 'vue-router'
   import NestedMembers from '@/pages/groups/NestedMembers.vue'
   import {
+    HR_WRITE,
     useGroupEffectiveMembersQuery,
     useGroupMembersQuery,
     useGroupQuery,
+    useHasPermission,
     usePrincipalEffectiveGroupsQuery,
     usePrincipalGroupsQuery,
     useUserQuery,
@@ -27,6 +29,7 @@
   const messageStore = useStatusMessageStore()
 
   const groupQuery = useGroupQuery()
+  const canWrite = useHasPermission(HR_WRITE)
   const userQuery = useUserQuery()
   const membersQuery = useGroupMembersQuery(props.groupId)
   const effectiveMembersQuery = useGroupEffectiveMembersQuery(props.groupId)
@@ -219,6 +222,7 @@
         <h2 class="text-h5">{{ group.name }}</h2>
 
         <v-btn
+          v-if="canWrite"
           icon="mdi-pencil"
           size="small"
           title="Rename"
@@ -230,6 +234,7 @@
       <v-spacer />
 
       <v-btn
+        v-if="canWrite"
         color="red-lighten-1"
         prepend-icon="mdi-delete"
         variant="tonal"
@@ -246,7 +251,7 @@
       <v-chip
         v-for="p in parents"
         :key="p.id"
-        closable
+        :closable="canWrite"
         size="small"
         :to="`/groups/${p.id}`"
         @click:close="removeParent(p.id)"
@@ -258,7 +263,7 @@
         no groups
       </span>
 
-      <v-menu v-model="parentMenu" :close-on-content-click="false">
+      <v-menu v-if="canWrite" v-model="parentMenu" :close-on-content-click="false">
         <template #activator="{ props: activator }">
           <v-btn
             v-bind="activator"
@@ -306,7 +311,7 @@
     </div>
 
     <template v-if="mode === 'direct'">
-      <div class="d-flex align-center ga-2 mb-2">
+      <div v-if="canWrite" class="d-flex align-center ga-2 mb-2">
         <v-autocomplete
           v-model="toAdd"
           chips
@@ -360,6 +365,7 @@
 
             <template #append>
               <v-btn
+                v-if="canWrite"
                 icon="mdi-close"
                 size="small"
                 title="Remove from group"

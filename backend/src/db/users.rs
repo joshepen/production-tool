@@ -1,3 +1,5 @@
+use crate::db::ChangeError;
+use crate::db::permissions::{ensure_admin_has_user, lock_memberships};
 use chrono::{self, DateTime, Utc};
 use serde;
 use sqlx::{query, query_as};
@@ -15,6 +17,14 @@ pub struct User {
     pub first_name: String,
     pub last_name: String,
     pub hired_at: DateTime<Utc>,
+}
+
+/// Just enough to pick a user by name; served without any permission.
+#[derive(serde::Serialize)]
+pub struct UserName {
+    pub id: i32,
+    pub first_name: String,
+    pub last_name: String,
 }
 
 #[derive(serde::Serialize)]
@@ -38,10 +48,10 @@ pub async fn get_user(pool: &sqlx::MySqlPool, id: i32) -> Result<User, sqlx::Err
     return Ok(user);
 }
 
-pub async fn get_users(pool: &sqlx::MySqlPool) -> Result<Vec<User>, sqlx::Error> {
+pub async fn get_users(pool: &sqlx::MySqlPool) -> Result<Vec<UserName>, sqlx::Error> {
     let users = query_as!(
-        User,
-        "SELECT u.id, u.first_name, u.last_name, u.hired_at FROM users u"
+        UserName,
+        "SELECT u.id, u.first_name, u.last_name FROM users u ORDER BY u.first_name, u.last_name"
     )
     .fetch_all(pool)
     .await?;
@@ -97,9 +107,15 @@ pub async fn create_user(pool: &sqlx::MySqlPool, u: &NewUser) -> Result<u64, sql
     return Ok(id);
 }
 
-/// Deletes the user, their group memberships and their principal row.
-pub async fn delete_user(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::Error> {
+/// Deletes the user, their group memberships, their permission grants and their principal
+/// row, refusing to delete the Admin group's last user.
+pub async fn delete_user(pool: &sqlx::MySqlPool, id: i32) -> Result<(), ChangeError> {
     let mut conn = pool.begin().await?;
+    lock_memberships(&mut conn).await?;
+
+    query!("DELETE FROM permission_grants WHERE principal_id = ?", id)
+        .execute(&mut *conn)
+        .await?;
 
     query!("DELETE FROM group_memberships WHERE member_id = ?", id)
         .execute(&mut *conn)
@@ -109,13 +125,14 @@ pub async fn delete_user(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::Er
         .execute(&mut *conn)
         .await?;
     if result.rows_affected() == 0 {
-        return Err(sqlx::Error::RowNotFound);
+        return Err(sqlx::Error::RowNotFound.into());
     }
 
     query!("DELETE FROM principals WHERE id = ?", id)
         .execute(&mut *conn)
         .await?;
 
+    ensure_admin_has_user(&mut conn).await?;
     conn.commit().await?;
     return Ok(());
 }

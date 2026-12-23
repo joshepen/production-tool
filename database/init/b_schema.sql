@@ -27,6 +27,24 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     CHECK (group_id <> member_id)
 );
 
+-- Named capabilities checked by the backend. Filled at startup from the Perm enum in
+-- backend/src/db/permissions.rs; do not edit by hand.
+CREATE TABLE IF NOT EXISTS permissions (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description VARCHAR(255)
+);
+
+-- A permission granted to a user or group; group grants apply to every
+-- member, including members of nested groups.
+CREATE TABLE IF NOT EXISTS permission_grants (
+    permission_id INT NOT NULL,
+    principal_id INT NOT NULL,
+    PRIMARY KEY (permission_id, principal_id),
+    FOREIGN KEY (permission_id) REFERENCES permissions(id),
+    FOREIGN KEY (principal_id) REFERENCES principals(id)
+);
+
 CREATE TABLE IF NOT EXISTS products (
 	id INT PRIMARY KEY AUTO_INCREMENT,
 	name VARCHAR(100) NOT NULL

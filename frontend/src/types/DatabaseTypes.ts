@@ -1,3 +1,11 @@
+/** What `/users` gives: enough to pick a user by name. */
+export interface Username {
+  id: number
+  first_name: string
+  last_name: string
+  name: string
+}
+
 export interface User {
   id: number
   first_name: string
@@ -32,6 +40,28 @@ export interface EffectiveMember extends Member {
   via: string | null
 }
 
+/** A principal (user or group) holding a permission directly */
+export interface PermissionGrant {
+  principal_id: number
+  kind: 'user' | 'group'
+  name: string
+}
+
+export interface Permission {
+  id: number
+  name: string
+  description: string
+  grants: PermissionGrant[]
+}
+
+/** GET /me: the selected user and their effective permission names */
+export interface Me {
+  id: number
+  first_name: string
+  last_name: string
+  permissions: string[]
+}
+
 export interface Product {
   id: number
   name: string
@@ -63,7 +93,6 @@ export interface ProductWorkCenter {
   work_center_id: number
   work_center_name: string
 }
-
 
 export interface WorkOrder {
   id: number

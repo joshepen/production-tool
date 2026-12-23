@@ -1,38 +1,76 @@
 import type {
   EffectiveMember,
+  Group,
+  GroupEdge,
+  Me,
   Member,
+  Permission,
   PrettyWorkOrder,
   ProductOrder,
   ProductWorkCenter,
   User,
-  Group,
-  GroupEdge,
+  Username,
   WorkCenter,
 } from '@/types/DatabaseTypes'
 import { useQuery } from '@tanstack/vue-query'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
 import { useBackendApiStore } from '@/stores/backendApi'
+import { useCurrentUserStore } from '@/stores/currentUser'
 
-export function useUserQuery() {
+/** Ids and names of every user, for pickers. Needs no permission. */
+export function useUserQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['users'],
     queryFn: async () => {
-      const response = await backendApiStore.get('/pretty_users')
-      return response.data
+      const response = await backendApiStore.get('/users')
+      return response.data as Omit<Username, 'name'>[]
     },
-    select: (data: any[]) =>
+    select: data =>
+      data.map(item => ({ ...item, name: `${item.first_name} ${item.last_name}` }) as Username),
+  })
+}
+
+/** Users with HR details (hire date, groups). Needs hr.read, so it waits for `/me`. */
+export function useHrUsersQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery({
+    queryKey: ['hr_users', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/pretty_users')
+      return response.data as any[]
+    },
+    select: data =>
       data.map(
-        (item) =>
+        item =>
           ({
             ...item,
             name: `${item.first_name} ${item.last_name}`,
             hired_at: new Date(item.hired_at),
           }) as User,
       ),
+    enabled: useHasPermission(HR_READ),
   })
 }
 
-export function useGroupQuery() {
+/** Groups with direct member counts. Needs hr.read. */
+export function useHrGroupsQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery({
+    queryKey: ['hr_groups', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/pretty_groups')
+      return response.data as Group[]
+    },
+    enabled: useHasPermission(HR_READ),
+  })
+}
+
+/** Ids and names only; open to everyone, for pickers. */
+export function useGroupQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['groups'],
@@ -43,68 +81,114 @@ export function useGroupQuery() {
   })
 }
 
-export function useGroupEdgesQuery() {
+export function useGroupEdgesQuery () {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
   return useQuery({
-    queryKey: ['group_edges'],
+    queryKey: ['group_edges', userId],
     queryFn: async () => {
       const response = await backendApiStore.get('/group_edges')
       return response.data as GroupEdge[]
     },
+    enabled: useHasPermission(HR_READ),
   })
 }
 
-export function useGroupMembersQuery(groupId: number) {
+export function useGroupMembersQuery (groupId: number) {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  const canRead = useHasPermission(HR_READ)
   return useQuery({
-    queryKey: ['group_members', groupId],
+    queryKey: ['group_members', groupId, userId],
     queryFn: async () => {
       const response = await backendApiStore.get(`/group/${groupId}/members`)
       return response.data as Member[]
     },
-    enabled: groupId > 0,
+    enabled: computed(() => groupId > 0 && canRead.value),
   })
 }
 
-export function useGroupEffectiveMembersQuery(groupId: number) {
+export function useGroupEffectiveMembersQuery (groupId: number) {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  const canRead = useHasPermission(HR_READ)
   return useQuery({
-    queryKey: ['group_effective_members', groupId],
+    queryKey: ['group_effective_members', groupId, userId],
     queryFn: async () => {
       const response = await backendApiStore.get(`/group/${groupId}/effective_members`)
       return response.data as EffectiveMember[]
     },
-    enabled: groupId > 0,
+    enabled: computed(() => groupId > 0 && canRead.value),
   })
 }
 
 /** Groups the principal (user or group) is directly in. */
-export function usePrincipalGroupsQuery(principalId: number) {
+export function usePrincipalGroupsQuery (principalId: number) {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  const canRead = useHasPermission(HR_READ)
   return useQuery({
-    queryKey: ['principal_groups', principalId],
+    queryKey: ['principal_groups', principalId, userId],
     queryFn: async () => {
       const response = await backendApiStore.get(`/principal/${principalId}/groups`)
       return response.data as Group[]
     },
-    enabled: principalId > 0,
+    enabled: computed(() => principalId > 0 && canRead.value),
   })
 }
 
 /** Groups the principal is in directly or through nested groups. */
-export function usePrincipalEffectiveGroupsQuery(principalId: number) {
+export function usePrincipalEffectiveGroupsQuery (principalId: number) {
   const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  const canRead = useHasPermission(HR_READ)
   return useQuery({
-    queryKey: ['principal_effective_groups', principalId],
+    queryKey: ['principal_effective_groups', principalId, userId],
     queryFn: async () => {
       const response = await backendApiStore.get(`/principal/${principalId}/effective_groups`)
       return response.data as Group[]
     },
-    enabled: principalId > 0,
+    enabled: computed(() => principalId > 0 && canRead.value),
   })
 }
 
-export function useProductQuery() {
+// Permission names the UI checks; they must match `Perm::name()` in the backend.
+export const PERMISSIONS_MANAGE = 'permissions.manage'
+export const HR_READ = 'hr.read'
+export const HR_WRITE = 'hr.write'
+
+/** Whether the selected user holds `name` (false until `/me` loads). The backend still checks. */
+export function useHasPermission (name: string) {
+  const meQuery = useMeQuery()
+  return computed(() => meQuery.data.value?.permissions.includes(name) ?? false)
+}
+
+/** The selected user and their effective permissions; disabled until a user is selected. */
+export function useMeQuery () {
+  const backendApiStore = useBackendApiStore()
+  const { userId } = storeToRefs(useCurrentUserStore())
+  return useQuery({
+    queryKey: ['me', userId],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/me')
+      return response.data as Me
+    },
+    enabled: computed(() => userId.value !== null),
+  })
+}
+
+export function usePermissionsQuery () {
+  const backendApiStore = useBackendApiStore()
+  return useQuery({
+    queryKey: ['permissions'],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/permissions')
+      return response.data as Permission[]
+    },
+  })
+}
+
+export function useProductQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['products'],
@@ -115,7 +199,7 @@ export function useProductQuery() {
   })
 }
 
-export function usePrettyProductQuery() {
+export function usePrettyProductQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['pretty_products'],
@@ -126,7 +210,7 @@ export function usePrettyProductQuery() {
   })
 }
 
-export function useProductOrderQuery() {
+export function useProductOrderQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['product_orders'],
@@ -136,7 +220,7 @@ export function useProductOrderQuery() {
     },
     select: (data: any[]) =>
       data.map(
-        (item) =>
+        item =>
           ({
             ...item,
             created_at: new Date(item.created_at),
@@ -145,7 +229,7 @@ export function useProductOrderQuery() {
   })
 }
 
-export function useStatusQuery() {
+export function useStatusQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['statuses'],
@@ -156,7 +240,7 @@ export function useStatusQuery() {
   })
 }
 
-export function useWorkCenterQuery() {
+export function useWorkCenterQuery () {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['work_centers'],
@@ -167,7 +251,7 @@ export function useWorkCenterQuery() {
   })
 }
 
-export function useWorkOrderQuery(productOrderId: number) {
+export function useWorkOrderQuery (productOrderId: number) {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['work_orders', productOrderId],
@@ -177,7 +261,7 @@ export function useWorkOrderQuery(productOrderId: number) {
     },
     select: (data: any[]) =>
       data.map(
-        (item) =>
+        item =>
           ({
             ...item,
             started_at: item.started_at ? new Date(item.started_at) : undefined,
@@ -188,7 +272,7 @@ export function useWorkOrderQuery(productOrderId: number) {
   })
 }
 
-export function useProductWorkCenterQuery(productId: number) {
+export function useProductWorkCenterQuery (productId: number) {
   const backendApiStore = useBackendApiStore()
   return useQuery({
     queryKey: ['product_work_centers', productId],
@@ -198,7 +282,7 @@ export function useProductWorkCenterQuery(productId: number) {
     },
     select: (data: any[]) =>
       data.map(
-        (item) =>
+        item =>
           ({
             ...item,
           }) as ProductWorkCenter,

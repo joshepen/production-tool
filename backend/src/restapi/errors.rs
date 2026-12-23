@@ -1,3 +1,4 @@
+use crate::db::ChangeError;
 use actix_web::HttpResponse;
 use sqlx::Error as SqlxError;
 use sqlx::mysql::MySqlDatabaseError;
@@ -33,5 +34,12 @@ pub fn sqlx_error_to_http(err: SqlxError) -> actix_web::HttpResponse {
         }
 
         _ => HttpResponse::InternalServerError().body("Internal server error"),
+    }
+}
+
+pub fn change_error_to_http(err: ChangeError) -> HttpResponse {
+    match err {
+        ChangeError::Conflict(msg) => HttpResponse::Conflict().body(msg),
+        ChangeError::Db(e) => sqlx_error_to_http(e),
     }
 }

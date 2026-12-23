@@ -1,3 +1,5 @@
+use crate::db::ChangeError;
+use crate::db::permissions::{ADMIN_GROUP_ID, ensure_admin_has_user, lock_memberships};
 use sqlx::{query, query_as};
 
 #[derive(serde::Deserialize)]
@@ -18,7 +20,7 @@ pub struct Group {
     pub name: String,
 }
 
-/// A group as listed by `GET /groups`, with its number of direct members.
+/// A group as listed by `GET /pretty_groups`, with its number of direct members.
 #[derive(serde::Serialize)]
 pub struct GroupSummary {
     pub id: i32,
@@ -52,19 +54,15 @@ pub struct EffectiveMember {
     pub via: Option<String>,
 }
 
-pub enum AddMemberError {
-    /// Adding the member would make a group (indirectly) contain itself.
-    Cycle,
-    Db(sqlx::Error),
+/// Ids and names only, for pickers anyone can use.
+pub async fn get_groups(pool: &sqlx::MySqlPool) -> Result<Vec<Group>, sqlx::Error> {
+    let groups = query_as!(Group, "SELECT id, name FROM user_groups ORDER BY id")
+        .fetch_all(pool)
+        .await?;
+    return Ok(groups);
 }
 
-impl From<sqlx::Error> for AddMemberError {
-    fn from(e: sqlx::Error) -> Self {
-        AddMemberError::Db(e)
-    }
-}
-
-pub async fn get_groups(pool: &sqlx::MySqlPool) -> Result<Vec<GroupSummary>, sqlx::Error> {
+pub async fn get_pretty_groups(pool: &sqlx::MySqlPool) -> Result<Vec<GroupSummary>, sqlx::Error> {
     let groups = query_as!(
         GroupSummary,
         r#"SELECT g.id, g.name, COUNT(gm.member_id) AS `member_count!: i64`
@@ -134,9 +132,20 @@ pub async fn update_group(pool: &sqlx::MySqlPool, id: i32, name: &str) -> Result
     return Ok(());
 }
 
-/// Deletes the group, its memberships (both as parent and as member) and its principal row.
-pub async fn delete_group(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::Error> {
+/// Deletes the group, its memberships (both as parent and as member), its permission
+/// grants and its principal row. The Admin group cannot be deleted, nor a group whose
+/// removal would leave Admin without a user.
+pub async fn delete_group(pool: &sqlx::MySqlPool, id: i32) -> Result<(), ChangeError> {
+    if id == ADMIN_GROUP_ID {
+        return Err(ChangeError::Conflict("The Admin group cannot be deleted"));
+    }
+
     let mut conn = pool.begin().await?;
+    lock_memberships(&mut conn).await?;
+
+    query!("DELETE FROM permission_grants WHERE principal_id = ?", id)
+        .execute(&mut *conn)
+        .await?;
 
     query!(
         "DELETE FROM group_memberships WHERE group_id = ? OR member_id = ?",
@@ -150,13 +159,14 @@ pub async fn delete_group(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::E
         .execute(&mut *conn)
         .await?;
     if result.rows_affected() == 0 {
-        return Err(sqlx::Error::RowNotFound);
+        return Err(sqlx::Error::RowNotFound.into());
     }
 
     query!("DELETE FROM principals WHERE id = ?", id)
         .execute(&mut *conn)
         .await?;
 
+    ensure_admin_has_user(&mut conn).await?;
     conn.commit().await?;
     return Ok(());
 }
@@ -229,15 +239,13 @@ pub async fn add_member(
     pool: &sqlx::MySqlPool,
     group_id: i32,
     member_id: i32,
-) -> Result<(), AddMemberError> {
+) -> Result<(), ChangeError> {
     let mut conn = pool.begin().await?;
 
     // Serialize membership changes: without this, two concurrent inserts (A in B, B in A)
     // could each pass the cycle check before the other commits. Locking every group row
     // also makes the snapshot read below see all committed memberships.
-    query!("SELECT id FROM user_groups FOR UPDATE")
-        .fetch_all(&mut *conn)
-        .await?;
+    lock_memberships(&mut conn).await?;
 
     // A cycle forms iff group_id is already reachable from member_id (or is member_id).
     let would_cycle = query!(
@@ -256,7 +264,9 @@ pub async fn add_member(
     .found;
 
     if would_cycle {
-        return Err(AddMemberError::Cycle);
+        return Err(ChangeError::Conflict(
+            "A group cannot contain itself, directly or through nested groups",
+        ));
     }
 
     query!(
@@ -271,22 +281,29 @@ pub async fn add_member(
     return Ok(());
 }
 
+/// Removes a direct membership, refusing to leave the Admin group without a user.
 pub async fn remove_member(
     pool: &sqlx::MySqlPool,
     group_id: i32,
     member_id: i32,
-) -> Result<(), sqlx::Error> {
+) -> Result<(), ChangeError> {
+    let mut conn = pool.begin().await?;
+    lock_memberships(&mut conn).await?;
+
     let result = query!(
         "DELETE FROM group_memberships WHERE group_id = ? AND member_id = ?",
         group_id,
         member_id
     )
-    .execute(pool)
+    .execute(&mut *conn)
     .await?;
-    match result.rows_affected() {
-        0 => Err(sqlx::Error::RowNotFound),
-        _ => Ok(()),
+    if result.rows_affected() == 0 {
+        return Err(sqlx::Error::RowNotFound.into());
     }
+
+    ensure_admin_has_user(&mut conn).await?;
+    conn.commit().await?;
+    return Ok(());
 }
 
 /// Groups a principal (user or group) is directly a member of.

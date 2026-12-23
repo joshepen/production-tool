@@ -21,6 +21,19 @@ INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "Sales");
 INSERT INTO principals () VALUES ();
 INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "Accounting");
 
+-- All Users is the top of the group tree: every other top-level group is a member.
+INSERT INTO principals () VALUES ();
+SET @all_users = LAST_INSERT_ID();
+INSERT INTO user_groups (id, name) VALUES (@all_users, "All Users");
+INSERT INTO group_memberships (group_id, member_id)
+  SELECT @all_users, id FROM user_groups WHERE id <> @all_users;
+
+-- Admin is principal 1 (ADMIN_GROUP_ID in the backend). It must always contain a user.
+INSERT INTO group_memberships (group_id, member_id) VALUES (1, 2);
+
+-- Permissions, and Admin's grant of permissions.manage, are created by the backend at
+-- startup from the Perm enum in backend/src/db/permissions.rs.
+
 INSERT INTO products (name) VALUES ("Teenage Mutant Ninja Turtle Action Figure");
 INSERT INTO products (name) VALUES ("Gun");
 

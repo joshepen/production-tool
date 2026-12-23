@@ -2,17 +2,22 @@
   // Two-pane groups page: a searchable group tree (or flat list) on the left,
   // the selected group's detail (from the /groups/:id route) on the right.
   import type { Group } from '@/types/DatabaseTypes'
+  import { storeToRefs } from 'pinia'
   import { computed, provide, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import CreateGroupDialog from '@/pages/groups/CreateGroupDialog.vue'
   import GroupDetail from '@/pages/groups/GroupDetail.vue'
   import { groupTreeKey } from '@/pages/groups/groupTree'
   import GroupTreeNode from '@/pages/groups/GroupTreeNode.vue'
-  import { useGroupEdgesQuery, useGroupQuery } from '@/queries/DatabaseQueries'
+  import { HR_READ, HR_WRITE, useGroupEdgesQuery, useHasPermission, useHrGroupsQuery } from '@/queries/DatabaseQueries'
+  import { useCurrentUserStore } from '@/stores/currentUser'
 
   const route = useRoute()
   const router = useRouter()
-  const groupQuery = useGroupQuery()
+  const groupQuery = useHrGroupsQuery()
+  const canRead = useHasPermission(HR_READ)
+  const canWrite = useHasPermission(HR_WRITE)
+  const { userId } = storeToRefs(useCurrentUserStore())
   const edgesQuery = useGroupEdgesQuery()
 
   const selectedId = computed(() => Number(route.params.id) || 0)
@@ -171,7 +176,17 @@
 
     <v-divider />
 
-    <div :style="{ display: 'flex', flex: 1, minHeight: 0 }">
+    <v-alert
+      v-if="!canRead"
+      class="ma-4"
+      density="compact"
+      type="info"
+      variant="tonal"
+    >
+      {{ userId === null ? 'Select a user who' : 'You' }} needs the {{ HR_READ }} permission to view groups.
+    </v-alert>
+
+    <div v-else :style="{ display: 'flex', flex: 1, minHeight: 0 }">
       <div class="border-e" :style="{ width: '300px', flexShrink: 0, display: 'flex', flexDirection: 'column' }">
         <div class="d-flex align-center ga-2 pa-2">
           <v-text-field
@@ -185,6 +200,7 @@
           />
 
           <v-btn
+            v-if="canWrite"
             color="indigo-lighten-1"
             icon="mdi-plus"
             size="small"
@@ -242,6 +258,16 @@
       </div>
 
       <div :style="{ flex: 1, minWidth: 0, overflowY: 'auto' }">
+        <v-alert
+          v-if="!canWrite"
+          class="ma-2"
+          density="compact"
+          type="info"
+          variant="tonal"
+        >
+          Read only: changing groups and their members needs the {{ HR_WRITE }} permission.
+        </v-alert>
+
         <GroupDetail v-if="selectedId" :key="selectedId" :group-id="selectedId" />
 
         <div v-else class="d-flex align-center justify-center fill-height text-medium-emphasis">

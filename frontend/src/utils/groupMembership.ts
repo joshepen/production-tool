@@ -38,6 +38,10 @@ export function invalidateMembershipQueries (queryClient: QueryClient) {
     'principal_groups',
     'principal_effective_groups',
     'users',
+    'hr_users',
+    'hr_groups',
+    'me',
+    'permissions',
   ]) {
     queryClient.invalidateQueries({ queryKey: [key] })
   }
