@@ -6,10 +6,10 @@
 
 // Composables
 import { createRouter, createWebHistory } from 'vue-router'
-import Departments from '@/pages/departments/Departments.vue'
 import Index from '@/pages/index.vue'
 import ProductOrders from '@/pages/product_orders/ProductOrders.vue'
 import Products from '@/pages/products/Products.vue'
+import Groups from '@/pages/groups/Groups.vue'
 import Users from '@/pages/users/Users.vue'
 import WorkCenters from '@/pages/work_centers/WorkCenters.vue'
 import WorkOrders from '@/pages/work_orders/WorkOrders.vue'
@@ -27,8 +27,8 @@ const router = createRouter({
       component: Users,
     },
     {
-      path: '/departments',
-      component: Departments,
+      path: '/groups',
+      component: Groups,
     },
     {
       path: '/products',

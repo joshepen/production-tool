@@ -2,13 +2,18 @@ export interface User {
   id: number
   first_name: string
   last_name: string
-  department_id: number
-  department_name: string
   hired_at: Date
+  groups?: string
 }
 
-export interface Department {
+export interface Group {
   id: number
+  name: string
+}
+
+export interface Member {
+  id: number
+  kind: 'user' | 'group'
   name: string
 }
 

@@ -1,38 +1,42 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { ref, watch } from 'vue'
-import { useDepartmentQuery } from '@/queries/DatabaseQueries'
+import { useGroupQuery } from '@/queries/DatabaseQueries'
 import { useBackendApiStore } from '@/stores/backendApi'
 import { useStatusMessageStore } from '@/stores/statusMessage'
+import { setDirectGroups } from '@/utils/groupMembership'
 const model = defineModel<boolean>()
 const backendApiStore = useBackendApiStore()
-const departmentQuery = useDepartmentQuery()
+const groupQuery = useGroupQuery()
 const messageStore = useStatusMessageStore()
 const queryClient = useQueryClient()
 
 const firstName = ref<string>('')
 const lastName = ref<string>('')
-const departmentId = ref<number>(0)
+const groupIds = ref<number[]>([])
 const hiredAt = ref<Date>(new Date())
 
-function createUser() {
+async function createUser() {
   const data = {
     first_name: firstName.value,
     last_name: lastName.value,
-    department_id: departmentId.value,
     hired_at: hiredAt.value,
   }
-  backendApiStore.post('/user', data).then(() => {
+  const res = await backendApiStore.post('/user', data)
+  try {
+    await setDirectGroups(Number(res.data), [], groupIds.value)
     model.value = false
     messageStore.displayMessage('Successfully created user', 'success')
+  } finally {
     queryClient.invalidateQueries({ queryKey: ['users'] })
-  })
+    queryClient.invalidateQueries({ queryKey: ['group_members'] })
+  }
 }
 
 function clearFields() {
   firstName.value = ''
   lastName.value = ''
-  departmentId.value = 0
+  groupIds.value = []
   hiredAt.value = new Date()
 }
 
@@ -73,21 +77,15 @@ watch(model, (val) => {
           />
         </div>
         <v-autocomplete
-          v-model="departmentId"
+          v-model="groupIds"
+          chips
+          closable-chips
           hide-details="auto"
           item-title="name"
           item-value="id"
-          :items="departmentQuery.data.value"
-          label="Department"
-          :style="{ minWidth: '300px' }"
-        />
-        <v-autocomplete
-          v-model="userTypeId"
-          hide-details="auto"
-          item-title="name"
-          item-value="id"
-          :items="userTypeQuery.data.value"
-          label="User Type"
+          :items="groupQuery.data.value"
+          label="Groups"
+          multiple
           :style="{ minWidth: '300px' }"
         />
         <v-date-picker

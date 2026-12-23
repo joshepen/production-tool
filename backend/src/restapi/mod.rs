@@ -1,18 +1,18 @@
 use actix_web::web;
 
 pub mod errors;
+pub mod groups;
 pub mod product_orders;
 pub mod product_work_centers;
 pub mod products;
 pub mod statuses;
-pub mod user_groups;
 pub mod users;
 pub mod work_centers;
 pub mod work_orders;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.configure(users::configure);
-    cfg.configure(user_groups::configure);
+    cfg.configure(groups::configure);
     cfg.configure(products::configure);
     cfg.configure(product_orders::configure);
     cfg.configure(statuses::configure);

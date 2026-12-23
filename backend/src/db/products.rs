@@ -38,7 +38,9 @@ pub async fn get_products(pool: &sqlx::MySqlPool) -> Result<Vec<Product>, sqlx::
     return Ok(products);
 }
 
-pub async fn get_pretty_products(pool: &sqlx::MySqlPool) -> Result<Vec<PrettyProduct>, sqlx::Error> {
+pub async fn get_pretty_products(
+    pool: &sqlx::MySqlPool,
+) -> Result<Vec<PrettyProduct>, sqlx::Error> {
     let products = query_as!(
         PrettyProduct,
         "SELECT p.id, p.name,
@@ -81,7 +83,11 @@ pub async fn create_product(pool: &sqlx::MySqlPool, p: &NewProduct) -> Result<u6
     return Ok(product_id);
 }
 
-pub async fn update_product(pool: &sqlx::MySqlPool, id: i32, p: &NewProduct) -> Result<(), sqlx::Error> {
+pub async fn update_product(
+    pool: &sqlx::MySqlPool,
+    id: i32,
+    p: &NewProduct,
+) -> Result<(), sqlx::Error> {
     let mut conn = pool.begin().await?;
 
     let result = query!("UPDATE products SET name = ? WHERE id = ?", p.name, id)

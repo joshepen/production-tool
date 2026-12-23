@@ -71,8 +71,11 @@ pub async fn delete_all_for_product(
     pool: &sqlx::MySqlPool,
     product_id: i32,
 ) -> Result<(), sqlx::Error> {
-    query!("DELETE FROM product_work_centers WHERE product_id = ?", product_id)
-        .execute(pool)
-        .await?;
+    query!(
+        "DELETE FROM product_work_centers WHERE product_id = ?",
+        product_id
+    )
+    .execute(pool)
+    .await?;
     return Ok(());
 }

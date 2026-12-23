@@ -27,7 +27,10 @@ async fn get_work_center(pool: web::Data<sqlx::MySqlPool>, id: web::Path<i32>) -
 }
 
 #[delete("/work_center/{id}")]
-async fn delete_work_center(pool: web::Data<sqlx::MySqlPool>, id: web::Path<i32>) -> impl Responder {
+async fn delete_work_center(
+    pool: web::Data<sqlx::MySqlPool>,
+    id: web::Path<i32>,
+) -> impl Responder {
     match work_centers::delete_work_center(&pool, *id).await {
         Ok(_) => HttpResponse::Ok().finish(),
         Err(e) => sqlx_error_to_http(e),

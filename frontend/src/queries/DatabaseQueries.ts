@@ -1,4 +1,12 @@
-import type { ProductOrder, User, WorkCenter, PrettyWorkOrder, ProductWorkCenter } from '@/types/DatabaseTypes'
+import type {
+  Member,
+  PrettyWorkOrder,
+  ProductOrder,
+  ProductWorkCenter,
+  User,
+  Group,
+  WorkCenter,
+} from '@/types/DatabaseTypes'
 import { useQuery } from '@tanstack/vue-query'
 import { useBackendApiStore } from '@/stores/backendApi'
 
@@ -22,14 +30,26 @@ export function useUserQuery() {
   })
 }
 
-export function useDepartmentQuery() {
+export function useGroupQuery() {
   const backendApiStore = useBackendApiStore()
   return useQuery({
-    queryKey: ['departments'],
+    queryKey: ['groups'],
     queryFn: async () => {
-      const response = await backendApiStore.get('/departments')
-      return response.data
+      const response = await backendApiStore.get('/groups')
+      return response.data as Group[]
     },
+  })
+}
+
+export function useGroupMembersQuery(groupId: number) {
+  const backendApiStore = useBackendApiStore()
+  return useQuery({
+    queryKey: ['group_members', groupId],
+    queryFn: async () => {
+      const response = await backendApiStore.get(`/group/${groupId}/members`)
+      return response.data as Member[]
+    },
+    enabled: groupId > 0,
   })
 }
 

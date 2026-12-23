@@ -1,29 +1,32 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useDepartmentQuery } from '@/queries/DatabaseQueries'
+import { useGroupQuery } from '@/queries/DatabaseQueries'
 import { useBackendApiStore } from '@/stores/backendApi'
 import { useStatusMessageStore } from '@/stores/statusMessage'
+import { getDirectGroupIds, setDirectGroups } from '@/utils/groupMembership'
 
 const props = defineProps<{ open: boolean; id: number }>()
 const emit = defineEmits(['update:open'])
 
 const backendApiStore = useBackendApiStore()
-const departmentQuery = useDepartmentQuery()
+const groupQuery = useGroupQuery()
 const messageStore = useStatusMessageStore()
 const queryClient = useQueryClient()
 
 const firstName = ref<string>('')
 const lastName = ref<string>('')
-const departmentId = ref<number>(0)
+const groupIds = ref<number[]>([])
+let loadedGroupIds: number[] = []
 const hiredAt = ref<Date>(new Date())
 
 async function loadUser() {
   if (!props.id) return
-  const res = await backendApiStore.get(`/user/${props.id}`)
+  const [res, groups] = await Promise.all([backendApiStore.get(`/user/${props.id}`), getDirectGroupIds(props.id)])
   firstName.value = res.data.first_name
   lastName.value = res.data.last_name
-  departmentId.value = res.data.department_id
+  groupIds.value = groups
+  loadedGroupIds = groups
   hiredAt.value = new Date(res.data.hired_at)
 }
 
@@ -35,18 +38,21 @@ function close() {
   emit('update:open', false)
 }
 
-function saveUser() {
+async function saveUser() {
   const data = {
     first_name: firstName.value,
     last_name: lastName.value,
-    department_id: departmentId.value,
     hired_at: hiredAt.value,
   }
-  backendApiStore.put(`/user/${props.id}`, data).then(() => {
+  try {
+    await backendApiStore.put(`/user/${props.id}`, data)
+    await setDirectGroups(props.id, loadedGroupIds, groupIds.value)
     messageStore.displayMessage('Successfully updated user', 'success')
-    queryClient.invalidateQueries({ queryKey: ['users'] })
     close()
-  })
+  } finally {
+    queryClient.invalidateQueries({ queryKey: ['users'] })
+    queryClient.invalidateQueries({ queryKey: ['group_members'] })
+  }
 }
 
 watch(() => props.id, () => {
@@ -86,12 +92,15 @@ watch(() => props.id, () => {
           />
         </div>
         <v-autocomplete
-          v-model="departmentId"
+          v-model="groupIds"
+          chips
+          closable-chips
           hide-details="auto"
           item-title="name"
           item-value="id"
-          :items="departmentQuery.data.value"
-          label="Department"
+          :items="groupQuery.data.value"
+          label="Groups"
+          multiple
           :style="{ minWidth: '300px' }"
         />
         <v-date-picker

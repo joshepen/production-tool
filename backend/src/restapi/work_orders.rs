@@ -91,10 +91,7 @@ async fn update_work_order_status(
 }
 
 #[post("/work_order/{id}/start")]
-async fn start_work_order(
-    pool: web::Data<sqlx::MySqlPool>,
-    id: web::Path<i32>,
-) -> impl Responder {
+async fn start_work_order(pool: web::Data<sqlx::MySqlPool>, id: web::Path<i32>) -> impl Responder {
     match work_orders::start_work_order(&pool, *id).await {
         Ok(_) => HttpResponse::Ok().finish(),
         Err(e) => sqlx_error_to_http(e),

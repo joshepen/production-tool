@@ -14,7 +14,7 @@ const editingId = ref<number>(0)
 const headers = [
   { title: 'First Name', key: 'first_name' },
   { title: 'Last Name', key: 'last_name' },
-  { title: 'Department', key: 'department_name' },
+  { title: 'Groups', key: 'groups' },
   { title: 'Hired At', key: 'hired_at', isDate: true },
   { title: '', key: 'edit', width: '80px' },
 ]

@@ -52,8 +52,8 @@ onMounted(() => {
 
 // Navigation menu items for the v-list
 const items = [
-  { name: 'Users', path: '/users', icon: 'mdi-account-group' },
-  { name: 'Departments', path: '/departments', icon: 'mdi-domain' },
+  { name: 'Users', path: '/users', icon: 'mdi-account' },
+  { name: 'Groups', path: '/groups', icon: 'mdi-account-group' },
   { name: 'Products', path: '/products', icon: 'mdi-package-variant' },
   { name: 'Product Orders', path: '/product_orders', icon: 'mdi-clipboard-list' },
   { name: 'Work Centers', path: '/work_centers', icon: 'mdi-cog' },

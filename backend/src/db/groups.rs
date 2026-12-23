@@ -1,12 +1,12 @@
 use sqlx::{query, query_as};
 
 #[derive(serde::Deserialize)]
-pub struct NewUserGroup {
+pub struct NewGroup {
     pub name: String,
 }
 
 #[derive(serde::Serialize)]
-pub struct UserGroup {
+pub struct Group {
     pub id: i32,
     pub name: String,
 }
@@ -36,16 +36,19 @@ impl From<sqlx::Error> for AddMemberError {
     }
 }
 
-pub async fn get_user_groups(pool: &sqlx::MySqlPool) -> Result<Vec<UserGroup>, sqlx::Error> {
-    let groups = query_as!(UserGroup, "SELECT g.id, g.name FROM user_groups g ORDER BY g.id")
-        .fetch_all(pool)
-        .await?;
+pub async fn get_groups(pool: &sqlx::MySqlPool) -> Result<Vec<Group>, sqlx::Error> {
+    let groups = query_as!(
+        Group,
+        "SELECT g.id, g.name FROM user_groups g ORDER BY g.id"
+    )
+    .fetch_all(pool)
+    .await?;
     return Ok(groups);
 }
 
-pub async fn get_user_group(pool: &sqlx::MySqlPool, id: i32) -> Result<UserGroup, sqlx::Error> {
+pub async fn get_group(pool: &sqlx::MySqlPool, id: i32) -> Result<Group, sqlx::Error> {
     let group = query_as!(
-        UserGroup,
+        Group,
         "SELECT g.id, g.name FROM user_groups g WHERE g.id = ?",
         id
     )
@@ -54,7 +57,7 @@ pub async fn get_user_group(pool: &sqlx::MySqlPool, id: i32) -> Result<UserGroup
     return Ok(group);
 }
 
-pub async fn create_user_group(pool: &sqlx::MySqlPool, g: &NewUserGroup) -> Result<u64, sqlx::Error> {
+pub async fn create_group(pool: &sqlx::MySqlPool, g: &NewGroup) -> Result<u64, sqlx::Error> {
     let mut conn = pool.begin().await?;
 
     let id = query!("INSERT INTO principals () VALUES ()")
@@ -62,27 +65,31 @@ pub async fn create_user_group(pool: &sqlx::MySqlPool, g: &NewUserGroup) -> Resu
         .await?
         .last_insert_id();
 
-    query!("INSERT INTO user_groups (id, name) VALUES (?, ?)", id, g.name)
-        .execute(&mut *conn)
-        .await?;
+    query!(
+        "INSERT INTO user_groups (id, name) VALUES (?, ?)",
+        id,
+        g.name
+    )
+    .execute(&mut *conn)
+    .await?;
 
     conn.commit().await?;
     return Ok(id);
 }
 
-pub async fn update_user_group(pool: &sqlx::MySqlPool, id: i32, name: &str) -> Result<(), sqlx::Error> {
+pub async fn update_group(pool: &sqlx::MySqlPool, id: i32, name: &str) -> Result<(), sqlx::Error> {
     let result = query!("UPDATE user_groups SET name = ? WHERE id = ?", name, id)
         .execute(pool)
         .await?;
     // MySQL reports 0 affected rows when the name is unchanged, so check existence separately.
     if result.rows_affected() == 0 {
-        get_user_group(pool, id).await?;
+        get_group(pool, id).await?;
     }
     return Ok(());
 }
 
 /// Deletes the group, its memberships (both as parent and as member) and its principal row.
-pub async fn delete_user_group(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::Error> {
+pub async fn delete_group(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sqlx::Error> {
     let mut conn = pool.begin().await?;
 
     query!(
@@ -109,9 +116,12 @@ pub async fn delete_user_group(pool: &sqlx::MySqlPool, id: i32) -> Result<(), sq
 }
 
 /// Direct members (users and groups) of a group.
-pub async fn get_members(pool: &sqlx::MySqlPool, group_id: i32) -> Result<Vec<Member>, sqlx::Error> {
+pub async fn get_members(
+    pool: &sqlx::MySqlPool,
+    group_id: i32,
+) -> Result<Vec<Member>, sqlx::Error> {
     // 404 for an unknown group rather than an empty list
-    get_user_group(pool, group_id).await?;
+    get_group(pool, group_id).await?;
 
     let members = query_as!(
         Member,
@@ -132,7 +142,11 @@ pub async fn get_members(pool: &sqlx::MySqlPool, group_id: i32) -> Result<Vec<Me
 
 /// Adds `member_id` (a user or a group) to `group_id`, refusing any membership that would
 /// create a cycle, including a group containing itself.
-pub async fn add_member(pool: &sqlx::MySqlPool, group_id: i32, member_id: i32) -> Result<(), AddMemberError> {
+pub async fn add_member(
+    pool: &sqlx::MySqlPool,
+    group_id: i32,
+    member_id: i32,
+) -> Result<(), AddMemberError> {
     let mut conn = pool.begin().await?;
 
     // Serialize membership changes: without this, two concurrent inserts (A in B, B in A)
@@ -174,7 +188,11 @@ pub async fn add_member(pool: &sqlx::MySqlPool, group_id: i32, member_id: i32) -
     return Ok(());
 }
 
-pub async fn remove_member(pool: &sqlx::MySqlPool, group_id: i32, member_id: i32) -> Result<(), sqlx::Error> {
+pub async fn remove_member(
+    pool: &sqlx::MySqlPool,
+    group_id: i32,
+    member_id: i32,
+) -> Result<(), sqlx::Error> {
     let result = query!(
         "DELETE FROM group_memberships WHERE group_id = ? AND member_id = ?",
         group_id,
@@ -189,9 +207,12 @@ pub async fn remove_member(pool: &sqlx::MySqlPool, group_id: i32, member_id: i32
 }
 
 /// Groups a principal (user or group) is directly a member of.
-pub async fn get_groups_of(pool: &sqlx::MySqlPool, principal_id: i32) -> Result<Vec<UserGroup>, sqlx::Error> {
+pub async fn get_groups_of(
+    pool: &sqlx::MySqlPool,
+    principal_id: i32,
+) -> Result<Vec<Group>, sqlx::Error> {
     let groups = query_as!(
-        UserGroup,
+        Group,
         "SELECT g.id, g.name FROM group_memberships gm
          JOIN user_groups g ON g.id = gm.group_id
          WHERE gm.member_id = ?
@@ -207,9 +228,9 @@ pub async fn get_groups_of(pool: &sqlx::MySqlPool, principal_id: i32) -> Result<
 pub async fn get_effective_groups_of(
     pool: &sqlx::MySqlPool,
     principal_id: i32,
-) -> Result<Vec<UserGroup>, sqlx::Error> {
+) -> Result<Vec<Group>, sqlx::Error> {
     let groups = query_as!(
-        UserGroup,
+        Group,
         r#"WITH RECURSIVE ancestors (id) AS (
              SELECT gm.group_id FROM group_memberships gm WHERE gm.member_id = ?
              UNION

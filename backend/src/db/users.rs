@@ -138,9 +138,9 @@ pub async fn update_user(pool: &sqlx::MySqlPool, id: i32, u: &NewUser) -> Result
     }
     .execute(pool)
     .await?;
+    // MySQL reports 0 affected rows when nothing changed, so check existence separately.
     if result.rows_affected() == 0 {
-        Err(sqlx::Error::RowNotFound)
-    } else {
-        Ok(())
+        get_user(pool, id).await?;
     }
+    Ok(())
 }
