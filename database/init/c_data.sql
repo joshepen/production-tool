@@ -1,9 +1,5 @@
 USE pt;
 
--- INSERT INTO departments (name) VALUES ("Information Technology");
--- INSERT INTO departments (name) VALUES ("Engineering");
--- INSERT INTO departments (name) VALUES ("Marketing");
-
 INSERT INTO principals () VALUES ();
 INSERT INTO user_groups (id, name) VALUES (LAST_INSERT_ID(), "Admin");
 
