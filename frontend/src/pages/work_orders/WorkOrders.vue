@@ -59,6 +59,8 @@ function getName(wo: PrettyWorkOrder): string {
       <h1 class="text-center">Work Orders for Product Order #{{ productOrderId }}</h1>
     </div>
     <ThingTable
+      :can-create="false"
+      :can-delete="false"
       :custom-columns="['assignee_name', 'status_name']"
       :get-name
       :headers

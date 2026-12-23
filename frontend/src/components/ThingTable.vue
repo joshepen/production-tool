@@ -63,7 +63,7 @@
         #[`item.${header.key}`]="{ item }"
       >
         {{
-          header.isDate
+          !item[header.key] ? '—' : header.isDate
             ? new Date(item[header.key]).toDateString()
             : new Date(item[header.key]).toLocaleString(undefined, {
               year: 'numeric',

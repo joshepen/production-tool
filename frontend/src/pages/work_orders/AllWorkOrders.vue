@@ -74,6 +74,8 @@ function getName(wo: PrettyWorkOrder): string {
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
     <h1 class="text-center">Work Orders</h1>
     <ThingTable
+      :can-create="false"
+      :can-delete="false"
       :custom-columns="['assignee_name', 'status_name', 'product_name']"
       :get-name
       :headers
