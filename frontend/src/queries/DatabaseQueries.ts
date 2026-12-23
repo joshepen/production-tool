@@ -1,10 +1,12 @@
 import type {
+  EffectiveMember,
   Member,
   PrettyWorkOrder,
   ProductOrder,
   ProductWorkCenter,
   User,
   Group,
+  GroupEdge,
   WorkCenter,
 } from '@/types/DatabaseTypes'
 import { useQuery } from '@tanstack/vue-query'
@@ -41,6 +43,17 @@ export function useGroupQuery() {
   })
 }
 
+export function useGroupEdgesQuery() {
+  const backendApiStore = useBackendApiStore()
+  return useQuery({
+    queryKey: ['group_edges'],
+    queryFn: async () => {
+      const response = await backendApiStore.get('/group_edges')
+      return response.data as GroupEdge[]
+    },
+  })
+}
+
 export function useGroupMembersQuery(groupId: number) {
   const backendApiStore = useBackendApiStore()
   return useQuery({
@@ -50,6 +63,44 @@ export function useGroupMembersQuery(groupId: number) {
       return response.data as Member[]
     },
     enabled: groupId > 0,
+  })
+}
+
+export function useGroupEffectiveMembersQuery(groupId: number) {
+  const backendApiStore = useBackendApiStore()
+  return useQuery({
+    queryKey: ['group_effective_members', groupId],
+    queryFn: async () => {
+      const response = await backendApiStore.get(`/group/${groupId}/effective_members`)
+      return response.data as EffectiveMember[]
+    },
+    enabled: groupId > 0,
+  })
+}
+
+/** Groups the principal (user or group) is directly in. */
+export function usePrincipalGroupsQuery(principalId: number) {
+  const backendApiStore = useBackendApiStore()
+  return useQuery({
+    queryKey: ['principal_groups', principalId],
+    queryFn: async () => {
+      const response = await backendApiStore.get(`/principal/${principalId}/groups`)
+      return response.data as Group[]
+    },
+    enabled: principalId > 0,
+  })
+}
+
+/** Groups the principal is in directly or through nested groups. */
+export function usePrincipalEffectiveGroupsQuery(principalId: number) {
+  const backendApiStore = useBackendApiStore()
+  return useQuery({
+    queryKey: ['principal_effective_groups', principalId],
+    queryFn: async () => {
+      const response = await backendApiStore.get(`/principal/${principalId}/effective_groups`)
+      return response.data as Group[]
+    },
+    enabled: principalId > 0,
   })
 }
 

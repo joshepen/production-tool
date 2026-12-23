@@ -5,10 +5,25 @@ pub struct NewGroup {
     pub name: String,
 }
 
+/// One group-in-group membership (parent `group_id` contains child group `member_id`).
+#[derive(serde::Serialize)]
+pub struct GroupEdge {
+    pub group_id: i32,
+    pub member_id: i32,
+}
+
 #[derive(serde::Serialize)]
 pub struct Group {
     pub id: i32,
     pub name: String,
+}
+
+/// A group as listed by `GET /groups`, with its number of direct members.
+#[derive(serde::Serialize)]
+pub struct GroupSummary {
+    pub id: i32,
+    pub name: String,
+    pub member_count: i64,
 }
 
 #[derive(serde::Deserialize)]
@@ -24,6 +39,19 @@ pub struct Member {
     pub name: String,
 }
 
+/// A member reached directly or through nested groups.
+#[derive(serde::Serialize)]
+pub struct EffectiveMember {
+    pub id: i32,
+    /// "user" or "group"
+    pub kind: String,
+    pub name: String,
+    /// Whether the queried group contains this member directly.
+    pub direct: bool,
+    /// Names of the nested groups that contain this member, comma separated.
+    pub via: Option<String>,
+}
+
 pub enum AddMemberError {
     /// Adding the member would make a group (indirectly) contain itself.
     Cycle,
@@ -36,14 +64,32 @@ impl From<sqlx::Error> for AddMemberError {
     }
 }
 
-pub async fn get_groups(pool: &sqlx::MySqlPool) -> Result<Vec<Group>, sqlx::Error> {
+pub async fn get_groups(pool: &sqlx::MySqlPool) -> Result<Vec<GroupSummary>, sqlx::Error> {
     let groups = query_as!(
-        Group,
-        "SELECT g.id, g.name FROM user_groups g ORDER BY g.id"
+        GroupSummary,
+        r#"SELECT g.id, g.name, COUNT(gm.member_id) AS `member_count!: i64`
+           FROM user_groups g
+           LEFT JOIN group_memberships gm ON gm.group_id = g.id
+           GROUP BY g.id, g.name
+           ORDER BY g.id"#
     )
     .fetch_all(pool)
     .await?;
     return Ok(groups);
+}
+
+/// Every group-to-group membership, for building the group hierarchy client-side.
+pub async fn get_group_edges(pool: &sqlx::MySqlPool) -> Result<Vec<GroupEdge>, sqlx::Error> {
+    let edges = query_as!(
+        GroupEdge,
+        r#"SELECT gm.group_id, gm.member_id
+           FROM group_memberships gm
+           JOIN user_groups g ON g.id = gm.member_id
+           ORDER BY gm.group_id, gm.member_id"#
+    )
+    .fetch_all(pool)
+    .await?;
+    return Ok(edges);
 }
 
 pub async fn get_group(pool: &sqlx::MySqlPool, id: i32) -> Result<Group, sqlx::Error> {
@@ -133,6 +179,43 @@ pub async fn get_members(
            LEFT JOIN user_groups g ON g.id = gm.member_id
            WHERE gm.group_id = ?
            ORDER BY gm.member_id"#,
+        group_id
+    )
+    .fetch_all(pool)
+    .await?;
+    return Ok(members);
+}
+
+/// Every member of a group, directly or through nested groups, each listed once.
+pub async fn get_effective_members(
+    pool: &sqlx::MySqlPool,
+    group_id: i32,
+) -> Result<Vec<EffectiveMember>, sqlx::Error> {
+    get_group(pool, group_id).await?;
+
+    let members = query_as!(
+        EffectiveMember,
+        r#"WITH RECURSIVE subtree (id) AS (
+             SELECT CAST(? AS SIGNED)
+             UNION
+             SELECT gm.member_id FROM group_memberships gm
+             JOIN subtree s ON gm.group_id = s.id
+           )
+           SELECT gm.member_id AS id,
+             (CASE WHEN u.id IS NOT NULL THEN 'user' ELSE 'group' END) AS `kind!: String`,
+             COALESCE(CONCAT(u.first_name, ' ', u.last_name), g.name) AS `name!: String`,
+             MAX(gm.group_id = ?) AS `direct!: bool`,
+             GROUP_CONCAT(DISTINCT IF(gm.group_id = ?, NULL, pg.name)
+                          ORDER BY pg.name SEPARATOR ', ') AS `via: String`
+           FROM group_memberships gm
+           JOIN subtree s ON s.id = gm.group_id
+           JOIN user_groups pg ON pg.id = gm.group_id
+           LEFT JOIN users u ON u.id = gm.member_id
+           LEFT JOIN user_groups g ON g.id = gm.member_id
+           GROUP BY gm.member_id, u.id, u.first_name, u.last_name, g.name
+           ORDER BY gm.member_id"#,
+        group_id,
+        group_id,
         group_id
     )
     .fetch_all(pool)

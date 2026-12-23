@@ -9,12 +9,27 @@ export interface User {
 export interface Group {
   id: number
   name: string
+  /** Direct member count; only set by GET /groups */
+  member_count?: number
+}
+
+/** Group-in-group membership: parent `group_id` directly contains group `member_id` */
+export interface GroupEdge {
+  group_id: number
+  member_id: number
 }
 
 export interface Member {
   id: number
   kind: 'user' | 'group'
   name: string
+}
+
+export interface EffectiveMember extends Member {
+  /** The group contains this member directly */
+  direct: boolean
+  /** Comma-separated names of the nested groups that contain this member */
+  via: string | null
 }
 
 export interface Product {

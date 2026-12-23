@@ -31,6 +31,10 @@ const router = createRouter({
       component: Groups,
     },
     {
+      path: '/groups/:id',
+      component: Groups,
+    },
+    {
       path: '/products',
       component: Products,
     },

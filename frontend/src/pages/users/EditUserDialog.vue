@@ -1,71 +1,71 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
-import { useQueryClient } from '@tanstack/vue-query'
-import { useGroupQuery } from '@/queries/DatabaseQueries'
-import { useBackendApiStore } from '@/stores/backendApi'
-import { useStatusMessageStore } from '@/stores/statusMessage'
-import { getDirectGroupIds, setDirectGroups } from '@/utils/groupMembership'
+  import { useQueryClient } from '@tanstack/vue-query'
+  import { onMounted, ref, watch } from 'vue'
+  import { useGroupQuery } from '@/queries/DatabaseQueries'
+  import { useBackendApiStore } from '@/stores/backendApi'
+  import { useStatusMessageStore } from '@/stores/statusMessage'
+  import { getDirectGroupIds, invalidateMembershipQueries, setDirectGroups } from '@/utils/groupMembership'
 
-const props = defineProps<{ open: boolean; id: number }>()
-const emit = defineEmits(['update:open'])
+  const props = defineProps<{ open: boolean, id: number }>()
+  const emit = defineEmits(['update:open'])
 
-const backendApiStore = useBackendApiStore()
-const groupQuery = useGroupQuery()
-const messageStore = useStatusMessageStore()
-const queryClient = useQueryClient()
+  const backendApiStore = useBackendApiStore()
+  const groupQuery = useGroupQuery()
+  const messageStore = useStatusMessageStore()
+  const queryClient = useQueryClient()
 
-const firstName = ref<string>('')
-const lastName = ref<string>('')
-const groupIds = ref<number[]>([])
-let loadedGroupIds: number[] = []
-const hiredAt = ref<Date>(new Date())
+  const firstName = ref<string>('')
+  const lastName = ref<string>('')
+  const groupIds = ref<number[]>([])
+  let loadedGroupIds: number[] = []
+  const hiredAt = ref<Date>(new Date())
 
-async function loadUser() {
-  if (!props.id) return
-  const [res, groups] = await Promise.all([backendApiStore.get(`/user/${props.id}`), getDirectGroupIds(props.id)])
-  firstName.value = res.data.first_name
-  lastName.value = res.data.last_name
-  groupIds.value = groups
-  loadedGroupIds = groups
-  hiredAt.value = new Date(res.data.hired_at)
-}
-
-onMounted(() => {
-  loadUser()
-})
-
-function close() {
-  emit('update:open', false)
-}
-
-async function saveUser() {
-  const data = {
-    first_name: firstName.value,
-    last_name: lastName.value,
-    hired_at: hiredAt.value,
+  async function loadUser () {
+    if (!props.id) return
+    const [res, groups] = await Promise.all([backendApiStore.get(`/user/${props.id}`), getDirectGroupIds(props.id)])
+    firstName.value = res.data.first_name
+    lastName.value = res.data.last_name
+    groupIds.value = groups
+    loadedGroupIds = groups
+    hiredAt.value = new Date(res.data.hired_at)
   }
-  try {
-    await backendApiStore.put(`/user/${props.id}`, data)
-    await setDirectGroups(props.id, loadedGroupIds, groupIds.value)
-    messageStore.displayMessage('Successfully updated user', 'success')
-    close()
-  } finally {
-    queryClient.invalidateQueries({ queryKey: ['users'] })
-    queryClient.invalidateQueries({ queryKey: ['group_members'] })
-  }
-}
 
-watch(() => props.id, () => {
-  if (props.open) {
+  onMounted(() => {
     loadUser()
+  })
+
+  function close () {
+    emit('update:open', false)
   }
-})
+
+  async function saveUser () {
+    const data = {
+      first_name: firstName.value,
+      last_name: lastName.value,
+      hired_at: hiredAt.value,
+    }
+    try {
+      await backendApiStore.put(`/user/${props.id}`, data)
+      await setDirectGroups(props.id, loadedGroupIds, groupIds.value)
+      messageStore.displayMessage('Successfully updated user', 'success')
+      close()
+    } finally {
+      invalidateMembershipQueries(queryClient)
+    }
+  }
+
+  watch(() => props.id, () => {
+    if (props.open) {
+      loadUser()
+    }
+  })
 </script>
 
 <template>
   <v-dialog :model-value="open" width="auto" @update:model-value="$emit('update:open', $event)">
     <v-card>
       <v-card-item><v-card-title>Edit User</v-card-title></v-card-item>
+
       <div
         :style="{
           display: 'flex',
@@ -83,6 +83,7 @@ watch(() => props.id, () => {
             label="First Name"
             :style="{ minWidth: '250px' }"
           />
+
           <v-text-field
             v-model="lastName"
             density="compact"
@@ -91,6 +92,7 @@ watch(() => props.id, () => {
             :style="{ minWidth: '250px' }"
           />
         </div>
+
         <v-autocomplete
           v-model="groupIds"
           chips
@@ -103,6 +105,7 @@ watch(() => props.id, () => {
           multiple
           :style="{ minWidth: '300px' }"
         />
+
         <v-date-picker
           v-model="hiredAt"
           landscape
@@ -114,6 +117,7 @@ watch(() => props.id, () => {
           title="Hired At"
         />
       </div>
+
       <template #actions>
         <v-btn color="indigo-lighten-1" @click="saveUser">Confirm</v-btn>
         <v-btn color="red-lighten-1" @click="close">Cancel</v-btn>

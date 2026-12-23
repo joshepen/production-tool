@@ -4,8 +4,9 @@
   import { useGroupQuery } from '@/queries/DatabaseQueries'
   import { useBackendApiStore } from '@/stores/backendApi'
   import { useStatusMessageStore } from '@/stores/statusMessage'
-  import { setDirectGroups } from '@/utils/groupMembership'
+  import { invalidateMembershipQueries, setDirectGroups } from '@/utils/groupMembership'
   const model = defineModel<boolean>()
+  const emit = defineEmits<{ created: [id: number] }>()
   const backendApiStore = useBackendApiStore()
   const messageStore = useStatusMessageStore()
   const queryClient = useQueryClient()
@@ -21,9 +22,9 @@
       await setDirectGroups(id, [], parentGroupIds.value)
       messageStore.displayMessage('Successfully created group', 'success')
       model.value = false
+      emit('created', id)
     } finally {
-      queryClient.invalidateQueries({ queryKey: ['groups'] })
-      queryClient.invalidateQueries({ queryKey: ['group_members'] })
+      invalidateMembershipQueries(queryClient)
     }
   }
 

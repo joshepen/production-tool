@@ -4,11 +4,13 @@ use actix_web::{HttpResponse, Responder, delete, get, post, put, web};
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(get_groups);
+    cfg.service(get_group_edges);
     cfg.service(get_group);
     cfg.service(delete_group);
     cfg.service(post_group);
     cfg.service(put_group);
     cfg.service(get_members);
+    cfg.service(get_effective_members);
     cfg.service(post_member);
     cfg.service(delete_member);
     cfg.service(get_groups_of);
@@ -19,6 +21,14 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 async fn get_groups(pool: web::Data<sqlx::MySqlPool>) -> impl Responder {
     match groups::get_groups(&pool).await {
         Ok(g) => HttpResponse::Ok().json(g),
+        Err(e) => sqlx_error_to_http(e),
+    }
+}
+
+#[get("/group_edges")]
+async fn get_group_edges(pool: web::Data<sqlx::MySqlPool>) -> impl Responder {
+    match groups::get_group_edges(&pool).await {
+        Ok(e) => HttpResponse::Ok().json(e),
         Err(e) => sqlx_error_to_http(e),
     }
 }
@@ -57,7 +67,7 @@ async fn put_group(
     body: web::Json<groups::NewGroup>,
 ) -> impl Responder {
     match groups::update_group(&pool, *id, &body.name).await {
-        Ok(_) => HttpResponse::Ok().finish(),
+        Ok(g) => HttpResponse::Ok().json(g),
         Err(e) => sqlx_error_to_http(e),
     }
 }
@@ -65,6 +75,17 @@ async fn put_group(
 #[get("/group/{id}/members")]
 async fn get_members(pool: web::Data<sqlx::MySqlPool>, id: web::Path<i32>) -> impl Responder {
     match groups::get_members(&pool, *id).await {
+        Ok(m) => HttpResponse::Ok().json(m),
+        Err(e) => sqlx_error_to_http(e),
+    }
+}
+
+#[get("/group/{id}/effective_members")]
+async fn get_effective_members(
+    pool: web::Data<sqlx::MySqlPool>,
+    id: web::Path<i32>,
+) -> impl Responder {
+    match groups::get_effective_members(&pool, *id).await {
         Ok(m) => HttpResponse::Ok().json(m),
         Err(e) => sqlx_error_to_http(e),
     }

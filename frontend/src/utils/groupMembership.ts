@@ -1,4 +1,5 @@
 import type { Group } from '@/types/DatabaseTypes'
+import type { QueryClient } from '@tanstack/vue-query'
 import { useBackendApiStore } from '@/stores/backendApi'
 
 /** Ids of the groups the principal (user or group) is directly in. */
@@ -25,4 +26,30 @@ export async function setDirectGroups (principalId: number, current: number[], w
   if (failed) {
     throw failed.reason
   }
+}
+
+/** Refresh every query that depends on group membership. */
+export function invalidateMembershipQueries (queryClient: QueryClient) {
+  for (const key of [
+    'groups',
+    'group_edges',
+    'group_members',
+    'group_effective_members',
+    'principal_groups',
+    'principal_effective_groups',
+    'users',
+  ]) {
+    queryClient.invalidateQueries({ queryKey: [key] })
+  }
+}
+
+/** Groups before users, then by name. */
+export function sortMembers<T extends { kind: 'user' | 'group', name: string }> (members: T[]): T[] {
+  // eslint-disable-next-line unicorn/no-array-sort -- sorts a copy; lib target predates toSorted
+  return [...members].sort((a, b) => {
+    if (a.kind !== b.kind) {
+      return a.kind === 'group' ? -1 : 1
+    }
+    return a.name.localeCompare(b.name)
+  })
 }
