@@ -52,11 +52,11 @@ function getName(wo: PrettyWorkOrder): string {
 
 <template>
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
-    <div :style="{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }">
-      <v-btn rounded="lg" @click="router.back()"
+    <div :style="{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: '10px' }">
+      <v-btn rounded="lg" size="small" :style="{ justifySelf: 'start' }" @click="router.back()"
       >Back</v-btn
     >
-      <h1>Work Orders for Product Order #{{ productOrderId }}</h1>
+      <h1 class="text-center">Work Orders for Product Order #{{ productOrderId }}</h1>
     </div>
     <ThingTable
       :custom-columns="['assignee_name', 'status_name']"

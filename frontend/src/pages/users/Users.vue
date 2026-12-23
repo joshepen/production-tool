@@ -42,7 +42,7 @@
 
 <template>
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
-    <h1>Users</h1>
+    <h1 class="text-center">Users</h1>
 
     <v-alert
       v-if="!canRead"

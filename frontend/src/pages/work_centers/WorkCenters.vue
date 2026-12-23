@@ -29,7 +29,7 @@ function onEdit(workCenter: WorkCenter) {
 
 <template>
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
-    <h1>Work Centers</h1>
+    <h1 class="text-center">Work Centers</h1>
     <ThingTable :custom-columns="['edit']" :get-name :headers :query="workCenterQuery" @delete="onDelete">
       <template #create-dialog="{ open, close }"
         ><CreateWorkCenterDialog :model-value="open" @update:model-value="close"

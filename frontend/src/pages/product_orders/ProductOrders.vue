@@ -52,7 +52,7 @@ function onEdit(po: ProductOrder) {
 
 <template>
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
-    <h1>Product Orders</h1>
+    <h1 class="text-center">Product Orders</h1>
     <ThingTable
       :custom-columns="['status_name', 'work_orders', 'edit']"
       :get-name

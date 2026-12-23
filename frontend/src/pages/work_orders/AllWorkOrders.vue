@@ -72,9 +72,7 @@ function getName(wo: PrettyWorkOrder): string {
 
 <template>
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
-    <div :style="{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }">
-      <h1>Work Orders</h1>
-    </div>
+    <h1 class="text-center">Work Orders</h1>
     <ThingTable
       :custom-columns="['assignee_name', 'status_name', 'product_name']"
       :get-name
@@ -87,7 +85,8 @@ function getName(wo: PrettyWorkOrder): string {
           :items="productOrderItems"
           item-title="label"
           item-value="id"
-          :style="{ minWidth: '260px' }"
+          :style="{ width: '260px', flex: 'none' }"
+          density="compact"
           variant="outlined"
           clearable
           hide-details="auto"

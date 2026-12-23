@@ -22,7 +22,7 @@
 </script>
 
 <template>
-  <div :style="{ display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'center' }">
+  <div :style="{ display: 'flex', flexDirection: 'column', gap: '12px' }">
     <div :style="{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }">
       <slot name="filter" />
 
@@ -30,17 +30,19 @@
         v-model="searchValue"
         append-inner-icon="mdi-magnify"
         clearable
+        density="compact"
         hide-details="auto"
-        :style="{ minWidth: '400px', maxWidth: '450px' }"
+        placeholder="Search"
+        :style="{ width: '260px', flex: 'none' }"
+        variant="outlined"
       />
 
       <v-btn
         v-if="canCreate"
         color="indigo-lighten-1"
-        density="default"
-        icon="mdi-plus-thick"
+        icon="mdi-plus"
         rounded="lg"
-        size="large"
+        size="small"
         @click="dialogOpen = true"
       />
     </div>

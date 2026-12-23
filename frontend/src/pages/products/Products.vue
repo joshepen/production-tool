@@ -34,7 +34,7 @@ function onEdit(product: PrettyProduct) {
 
 <template>
   <div :style="{ display: 'flex', flexDirection: 'column', margin: '10px' }">
-    <h1>Products</h1>
+    <h1 class="text-center">Products</h1>
     <ThingTable :custom-columns="['edit']" :get-name :headers :query="productQuery" @delete="onDelete">
       <template #create-dialog="{ open, close }"
         ><CreateProductDialog :model-value="open" @update:model-value="close"
