@@ -3,4 +3,5 @@ export interface Header {
   key: string
   isDate?: boolean
   isDatetime?: boolean
+  width?: string
 }

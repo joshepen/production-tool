@@ -1,4 +1,7 @@
 #!/bin/bash
+set -e
+cd "$(dirname "$0")/.."
 
-cd backend; cargo build; cd ..
-cd frontend; npm i; cd ..
+docker compose up -d --wait # sqlx checks the queries against the database
+(cd backend && cargo build)
+(cd frontend && npm i)

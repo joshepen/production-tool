@@ -1,52 +1,56 @@
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
-import { ref, watch } from 'vue'
-import { useDepartmentQuery } from '@/queries/DatabaseQueries'
-import { useBackendApiStore } from '@/stores/backendApi'
-import { useStatusMessageStore } from '@/stores/statusMessage'
-const model = defineModel<boolean>()
-const backendApiStore = useBackendApiStore()
-const departmentQuery = useDepartmentQuery()
-const messageStore = useStatusMessageStore()
-const queryClient = useQueryClient()
+  import { useQueryClient } from '@tanstack/vue-query'
+  import { ref, watch } from 'vue'
+  import { useGroupQuery } from '@/queries/DatabaseQueries'
+  import { useBackendApiStore } from '@/stores/backendApi'
+  import { useStatusMessageStore } from '@/stores/statusMessage'
+  import { invalidateMembershipQueries, setDirectGroups } from '@/utils/groupMembership'
+  const model = defineModel<boolean>()
+  const backendApiStore = useBackendApiStore()
+  const groupQuery = useGroupQuery()
+  const messageStore = useStatusMessageStore()
+  const queryClient = useQueryClient()
 
-const firstName = ref<string>('')
-const lastName = ref<string>('')
-const departmentId = ref<number>(0)
-const hiredAt = ref<Date>(new Date())
+  const firstName = ref<string>('')
+  const lastName = ref<string>('')
+  const groupIds = ref<number[]>([])
+  const hiredAt = ref<Date>(new Date())
 
-function createUser() {
-  const data = {
-    first_name: firstName.value,
-    last_name: lastName.value,
-    department_id: departmentId.value,
-    hired_at: hiredAt.value,
+  async function createUser () {
+    const data = {
+      first_name: firstName.value,
+      last_name: lastName.value,
+      hired_at: hiredAt.value,
+    }
+    const res = await backendApiStore.post('/user', data)
+    try {
+      await setDirectGroups(Number(res.data), [], groupIds.value)
+      model.value = false
+      messageStore.displayMessage('Successfully created user', 'success')
+    } finally {
+      invalidateMembershipQueries(queryClient)
+    }
   }
-  backendApiStore.post('/user', data).then(() => {
-    model.value = false
-    messageStore.displayMessage('Successfully created user', 'success')
-    queryClient.invalidateQueries({ queryKey: ['users'] })
+
+  function clearFields () {
+    firstName.value = ''
+    lastName.value = ''
+    groupIds.value = []
+    hiredAt.value = new Date()
+  }
+
+  watch(model, val => {
+    if (val) {
+      clearFields()
+    }
   })
-}
-
-function clearFields() {
-  firstName.value = ''
-  lastName.value = ''
-  departmentId.value = 0
-  hiredAt.value = new Date()
-}
-
-watch(model, (val) => {
-  if (val) {
-    clearFields()
-  }
-})
 </script>
 
 <template>
   <v-dialog v-model="model" width="auto">
     <v-card>
       <v-card-item><v-card-title>Create User</v-card-title></v-card-item>
+
       <div
         :style="{
           display: 'flex',
@@ -64,6 +68,7 @@ watch(model, (val) => {
             label="First Name"
             :style="{ minWidth: '250px' }"
           />
+
           <v-text-field
             v-model="lastName"
             density="compact"
@@ -72,15 +77,20 @@ watch(model, (val) => {
             :style="{ minWidth: '250px' }"
           />
         </div>
+
         <v-autocomplete
-          v-model="departmentId"
+          v-model="groupIds"
+          chips
+          closable-chips
           hide-details="auto"
           item-title="name"
           item-value="id"
-          :items="departmentQuery.data.value"
-          label="Department"
+          :items="groupQuery.data.value"
+          label="Groups"
+          multiple
           :style="{ minWidth: '300px' }"
         />
+
         <v-date-picker
           v-model="hiredAt"
           landscape
@@ -92,6 +102,7 @@ watch(model, (val) => {
           title="Hired At"
         />
       </div>
+
       <template #actions>
         <v-btn color="indigo-lighten-1" @click="createUser">Confirm</v-btn>
         <v-btn color="red-lighten-1" @click="model = false">Cancel</v-btn>

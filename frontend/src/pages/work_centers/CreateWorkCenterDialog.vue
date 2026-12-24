@@ -1,28 +1,29 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { ref, watch } from 'vue'
-import { useDepartmentQuery } from '@/queries/DatabaseQueries'
 import { useBackendApiStore } from '@/stores/backendApi'
 import { useStatusMessageStore } from '@/stores/statusMessage'
 const model = defineModel<boolean>()
 const backendApiStore = useBackendApiStore()
-const departmentQuery = useDepartmentQuery()
 const messageStore = useStatusMessageStore()
 const queryClient = useQueryClient()
 
 const name = ref<string>('')
+const description = ref<string>('')
 
-function createProduct() {
-  const data = { name: name.value }
-  backendApiStore.post('/product', data).then(() => {
+function createWorkCenter() {
+  const data = { name: name.value, description: description.value }
+  backendApiStore.post('/work_center', data).then(() => {
     model.value = false
-    messageStore.displayMessage('Successfully created product', 'success')
-    queryClient.invalidateQueries({ queryKey: ['products'] })
+    messageStore.displayMessage('Successfully created work center', 'success')
+    queryClient.invalidateQueries({ queryKey: ['work_centers'] })
+    queryClient.invalidateQueries({ queryKey: ['pretty_work_centers'] })
   })
 }
 
 function clearFields() {
   name.value = ''
+  description.value = ''
 }
 
 watch(model, (val) => {
@@ -35,7 +36,7 @@ watch(model, (val) => {
 <template>
   <v-dialog v-model="model" width="auto">
     <v-card>
-      <v-card-item><v-card-title>Create Product</v-card-title></v-card-item>
+      <v-card-item><v-card-title>Create Work Center</v-card-title></v-card-item>
       <div
         :style="{
           display: 'flex',
@@ -49,12 +50,19 @@ watch(model, (val) => {
           v-model="name"
           density="compact"
           hide-details="auto"
-          label="Product Name"
+          label="Work Center Name"
           :style="{ minWidth: '250px' }"
+        />
+        <v-textarea
+          v-model="description"
+          density="compact"
+          hide-details="auto"
+          label="Description"
+          :style="{ minWidth: '300px', minHeight: '100px' }"
         />
       </div>
       <template #actions>
-        <v-btn color="indigo-lighten-1" @click="createProduct">Confirm</v-btn>
+        <v-btn color="indigo-lighten-1" @click="createWorkCenter">Confirm</v-btn>
         <v-btn color="red-lighten-1" @click="model = false">Cancel</v-btn>
       </template>
     </v-card>

@@ -8,13 +8,10 @@ const open = ref<boolean>(false)
 <template>
   <v-btn
     color="red-lighten-1"
-    density="compact"
-    icon="mdi-delete"
-    rounded="lg"
-    size="x-large"
-    :style="{ justifySelf: 'end' }"
+    size="small"
+    variant="text"
     @click="open = true"
-  />
+  >Delete</v-btn>
   <v-dialog v-model="open" width="auto">
     <v-card>
       <v-card-item>
