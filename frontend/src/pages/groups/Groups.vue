@@ -203,6 +203,7 @@
             v-if="canWrite"
             color="indigo-lighten-1"
             icon="mdi-plus"
+            rounded="lg"
             size="small"
             title="New group"
             @click="creating = true"
